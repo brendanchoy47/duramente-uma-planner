@@ -19,6 +19,9 @@ parser.
 - [x] Dependency-free local data browser (`web/`) with skills, support cards, trainees and events
 - [x] Support-card → event skills / training skills mapping from SMW card properties
 - [x] Initial transparent support-card recommender based on desired skills
+- [x] Explicit bidirectional skill ↔ support-card and skill ↔ trainee relation tables
+- [x] Local shared skill icons (92 files, reused across 1,289 skills) and all 362 card portraits
+- [x] Compact image-first skill and support-card search pages with pill filters and icon filters
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Further recommender quality (training value, scenarios, clearer probability semantics)
 
@@ -34,6 +37,8 @@ uma-planner/
   reports/                     generated audit reports
   data/                        generated app-ready canonical datasets + manifest.json
   web/                         static Simplified Chinese data browser
+  web/assets/skills/           shared 64px skill icons, named by raw icon_id
+  web/assets/support/          SC support-card portrait thumbnails, named by card ID
 ```
 
 ## Commands
@@ -60,6 +65,8 @@ generated data was rejected. `build` uses only the fresh snapshot.
 | Trainees | 278 raw records → 161 costumes with CN names shown by default; learnable skills, growth, rarity stats | 117 raw records have no CN costume name; some skill labels absent from SC table |
 | Events | 16,916 distinct raw story IDs, owners + CN names where available; 1,527 SMW facts with option-effect fragments | SMW facts are a subset and five records lack an ID; not a full event guide |
 | Scenario skills | — | missing |
+| Skill icons | `icon_id` present for every skill; **92 distinct IDs → 92 local PNGs**, each 64×64; 1,289 skills reference them | 92 is the raw ID count; some are rare/special art variants rather than 92 common symbols |
+| Relations | `relations.json` materialises skill→cards with `event`/`training` source flags and skill→trainees with learnable/featured roles | Some trainee skill references use IDs absent from the SC-localised skill table; relationships are still preserved by ID |
 
 ## Support-card skills
 
@@ -83,6 +90,35 @@ replaced: it over/under-counted compared with the card's own curated
 properties. Event facts remain useful for option text, not as the card skill
 authority.
 
+### Relationship coverage
+
+- **Support card → skill / skill → card:** 3,125 distinct card–skill pairs across all listed event/training skills, including `202992` which is outside the SC table. Within the SC table, 351 of 1,289 skills appear on at least one support card.
+- **Trainee → skill / skill → trainee:** all 278 raw trainee records. 595 distinct skill IDs appear in `available_skill_set` (learnable), and 298 distinct IDs appear as the single featured/unique skill reference of rarity variants. Of these, 213 and 119 IDs respectively have no row in the SC-localised skill table; the relationships are still preserved by ID in `relations.json`.
+- **Sources:** event skill IDs come from SMW `事件技能id`; training-hint skill IDs come from `所持技能id` (rendered as “训练技能”). A card can list a skill in both. Training-list membership means it belongs to the card's training-skill pool, not that every training turn guarantees a hint.
+
+## Skill classes and icons
+
+The compact skill search uses filters that map to verified raw codes:
+
+| UI filter | Rule | SC count |
+|---|---|---:|
+| 白色技能 White | rarity 1, category 0–4 (`普通` in raw wiki skill pages) | 399 |
+| 金色技能 Gold | rarity 2 (`传说`) | 198 |
+| 进化技能 Evolved | rarity 6; 338 of 345 rows are referenced by the evolution tables | 345 |
+| 固有技能 Unique | rarity 3/4/5, category 5; referenced by trainee featured-skill slots | 182 |
+| 继承固有 Inherited unique | rarity 1, category 5, with a pointer to its original unique skill | 159 |
+| 特殊加成 Special | rarity 1, category 101 (six Carnival bonus variants) | 6 |
+
+All 92 distinct `icon_id` values were resolved through BWIKI `imageinfo` to local
+64×64 PNG files. The support-card portraits are 200×267 PNG thumbnails from the
+CDN URLs in the saved public SC support-list HTML. Asset hashes are recorded in
+`web/assets/manifest.json`; the reproducible downloader is `tools/fetch_assets.py`.
+
+The skill search is a compact pill grid: search box, class buttons, shared icon
+buttons, then icon+name tiles. The support-card search is an art-first portrait
+grid with rarity and coloured type buttons; clicking art opens the detailed
+training-effect and skill-source dialog.
+
 ## Recommender (initial)
 
 `#/recommend` in the website is a dependency-free, equal-weight skill coverage
@@ -97,11 +133,13 @@ constraints are not modelled yet.
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- A jsdom interaction smoke test rendered every route, searched skills/cards,
-  opened detail dialogs, switched a card to Lv50 at max break, verified the
-  newly mapped event+training skills (including the unresolved ID), confirmed
-  event option text, and exercised the recommender: three targets returned 24
-  candidate cards with the expected top pick and source labels.
+- Fresh rebuild succeeds; all **27 Python tests pass** (including PNG asset integrity checks).
+- A jsdom interaction smoke test rendered every route, verified all 1,289 skill
+  tiles use shared local icons, exercised all six skill-class filters and the
+  92-icon filter, checked all 362 portrait tiles and rarity/type filters, opened
+  detail dialogs, switched a card to Lv50 at max break, confirmed event option
+  text, and exercised the recommender: three targets returned 24 candidate
+  cards with the expected top pick and source labels.
 
 ## Data rules
 

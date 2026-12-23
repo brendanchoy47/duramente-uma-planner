@@ -23,10 +23,11 @@ class CanonicalDatabaseTests(unittest.TestCase):
         cls.characters = load("characters.json")
         cls.events = load("events.json")
         cls.facts = load("event_facts.json")
+        cls.relations = load("relations.json")
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.2.0")
+        self.assertEqual(self.manifest["schema_version"], "0.3.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -173,6 +174,25 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(c["with_choice_data"], 0)
         self.assertGreater(c["support_card_specific_associations"], 0)
         self.assertGreater(c["with_cn_name"], 10000)
+
+    def test_bidirectional_relations_are_materialised(self):
+        r = self.manifest["counts"]["relations"]
+        self.assertEqual(r["skills_in_table"], 1289)
+        self.assertEqual(r["sc_skills_on_at_least_one_card"], 351)
+        self.assertEqual(r["all_skill_ids_referenced_by_cards"], 352)
+        self.assertEqual(r["distinct_card_skill_pairs"], 3125)
+        self.assertEqual(r["known_card_skills_outside_sc_table"], ["202992"])
+        self.assertEqual(len(self.relations["skill_to_cards"]["202992"]), 6)
+        self.assertEqual(r["all_skill_ids_learnable_by_at_least_one_trainee"], 595)
+        self.assertEqual(r["all_skill_ids_featured_on_at_least_one_trainee"], 298)
+        self.assertEqual(len(r["learnable_skill_ids_outside_sc_table"]), 213)
+        self.assertEqual(len(r["featured_skill_ids_outside_sc_table"]), 119)
+        self.assertEqual(r["trainee_learnable_refs_without_sc_definition"], 378)
+        self.assertEqual(r["trainee_featured_refs_without_sc_definition"], 353)
+        # 不遗余力 is both an event skill and a training skill on 30043.
+        self.assertEqual(self.relations["skill_to_cards"]["201702"][3], {"card_id": "30043", "sources": ["event", "training"]})
+        self.assertEqual(self.relations["skill_to_trainees"]["201702"]["featured_on"], [])
+        self.assertTrue(self.relations["skill_to_trainees"]["201702"]["learnable_by"])
 
 
 if __name__ == "__main__":

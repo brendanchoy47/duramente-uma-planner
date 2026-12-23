@@ -308,6 +308,45 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .rec-row .tag .src-training { color: #1a5c55; background: var(--teal-soft); border-radius: 4px; padding: 0 4px; font-size: 10px; margin-left: 4px; }
 .rec-warning { margin-top: 16px; }
 
+/* Minimal image-first search browsers (skill + support card) */
+.skill-browser, .support-browser { margin-bottom: 17px; }
+.skill-search .search-input, .support-search .search-input { padding-top: 9px; padding-bottom: 9px; background: #fff; border-color: #c9c5d5; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.filter-btn { border: 1px solid #c8c0d8; border-bottom: 2px solid #afa5c3; background: linear-gradient(#e3deec, #d5cee3); color: #5b2d27; border-radius: 5px; padding: 5px 14px; min-height: 34px; font-size: 13px; font-weight: 700; letter-spacing: .1px; transition: filter .12s, transform .12s; }
+.filter-btn:hover { filter: brightness(.975); }
+.filter-btn.active { color: #4f2d05; border-color: #e4a52c; background: linear-gradient(#ffe18a, #f3b93d); box-shadow: 0 1px 0 rgba(255,255,255,.55) inset; }
+.filter-btn:focus-visible, .icon-filter:focus-visible, .type-filter:focus-visible, .skill-tile:focus-visible, .support-tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.icon-filter-row { display: flex; gap: 8px; margin-top: 12px; padding: 2px 1px 7px; overflow-x: auto; scrollbar-width: thin; }
+.icon-filter { flex: none; width: 39px; height: 39px; padding: 2px; display: grid; place-items: center; border: 2px solid transparent; border-radius: 7px; background: #d7d1e4; transition: opacity .12s, background .12s, transform .12s; }
+.icon-filter img { display: block; width: 32px; height: 32px; border-radius: 4px; }
+.icon-filter:hover { transform: translateY(-1px); background: #e6e0f0; }
+.icon-filter.active { background: linear-gradient(140deg, #ffe58c, #f4b83c); border-color: #db9a1e; box-shadow: 0 2px 7px rgba(204,145,35,.32); }
+.icon-filter.muted { opacity: .28; }
+.skill-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 9px; }
+.skill-tile { display: flex; align-items: center; gap: 9px; width: 100%; height: 51px; padding: 5px 12px 5px 6px; text-align: left; color: #5a281b; background: linear-gradient(108deg, #dcd7e5 0%, #c5c6df 100%); border: 1px solid #aeb0ca; border-radius: 11px; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 0 #9da0bb; transition: transform .1s, box-shadow .1s, filter .1s; }
+.skill-tile:hover { transform: translateY(-1px); filter: brightness(1.025); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 4px 8px rgba(55,60,95,.16); }
+.skill-tile img { flex: none; width: 34px; height: 34px; border-radius: 5px; display: block; }
+.skill-tile-name { font-weight: 700; font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modal-title-with-icon { display: flex; align-items: center; gap: 12px; padding-right: 6px; }
+.modal-title-with-icon h2 { padding-right: 0; }
+.modal-skill-icon { flex: none; width: 42px; height: 42px; border-radius: 9px; box-shadow: 0 2px 9px rgba(0,0,0,.22); }
+
+.support-portrait-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px 9px; }
+.support-tile { position: relative; display: block; width: 100%; aspect-ratio: 150 / 200; padding: 0; border: 0; border-radius: 10px; background: #dedbe7; box-shadow: 0 2px 5px rgba(43,39,58,.16); transition: transform .13s, box-shadow .13s; overflow: hidden; }
+.support-tile:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(43,39,58,.24); z-index: 1; }
+.support-portrait { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 10px; }
+.support-rarity-badge { position: absolute; top: 4px; left: 4px; padding: 1px 5px; border-radius: 5px; font: 700 10px/1.5 Georgia, "Times New Roman", serif; color: #fff; background: rgba(59,65,77,.82); letter-spacing: .3px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.support-rarity-badge.rarity-ssr { background: linear-gradient(135deg, #e1a93b, #bd7c15); }
+.support-rarity-badge.rarity-sr { background: linear-gradient(135deg, #b6adc9, #8c82a3); }
+.support-rarity-badge.rarity-r { background: linear-gradient(135deg, #829fd3, #5d79ab); }
+.support-type-badge { position: absolute; top: 4px; right: 4px; width: 21px; height: 21px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.24); }
+.type-filter-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.type-filter { width: 36px; height: 36px; padding: 0; border: 2px solid transparent; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 800; line-height: 1; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 1px rgba(0,0,0,.1); transition: transform .12s, box-shadow .12s, filter .12s; }
+.type-filter:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.type-filter.active { border-color: #f0b43e; box-shadow: 0 0 0 2px rgba(240,180,62,.25), 0 2px 5px rgba(0,0,0,.15); transform: translateY(-1px); }
+.type-filter.type-filter-all { background: linear-gradient(#e3deec, #d5cee3); color: #5b2d27; border-color: #c8c0d8; font-size: 13px; box-shadow: none; }
+.type-filter.type-filter-all.active { background: linear-gradient(#ffe18a, #f3b93d); color: #4f2d05; border-color: #e4a52c; }
+
 .footer { max-width: 1240px; margin: 0 auto; padding: 22px 24px 34px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
 .footer p { margin: 3px 0; }
 .fineprint { line-height: 1.8; }
@@ -323,6 +362,11 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
   .home-columns { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+  .skill-tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .skill-tile { height: 47px; padding-right: 7px; gap: 6px; }
+  .skill-tile-name { font-size: 12.5px; }
+  .support-portrait-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px 7px; }
+  .filter-btn { padding: 5px 10px; font-size: 12px; }
   .rec-how { grid-template-columns: 1fr; }
   .rec-candidates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rec-row { padding: 11px 12px; gap: 8px; }

@@ -22,7 +22,7 @@ from .support_effects import (
     TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
 )
 
-SCHEMA_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.3.0"
 DATA_DIR = ROOT / "data"
 
 
@@ -534,6 +534,42 @@ def build_events() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return events, summary
 
 
+def build_relations(skills: list[dict[str, Any]], support_cards: list[dict[str, Any]], trainees: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Materialise both directions of skill relations for search and recommendations."""
+    skill_ids = [s["id"] for s in skills]
+    to_cards: dict[str, list[dict[str, Any]]] = {sid: [] for sid in skill_ids}
+    for card in support_cards:
+        for ref in card["granted_skills"]:
+            sid = ref["skill_id"]
+            to_cards.setdefault(sid, []).append({"card_id": card["id"], "sources": list(ref["sources"])})
+    to_trainees: dict[str, dict[str, list[dict[str, Any]]]] = {sid: {"learnable_by": [], "featured_on": []} for sid in set(skill_ids) | set(to_cards)}
+    for trainee in trainees:
+        for entry in trainee["learnable_skills"]:
+            sid = entry["skill_id"]
+            to_trainees.setdefault(sid, {"learnable_by": [], "featured_on": []})["learnable_by"].append({"trainee_id": trainee["id"], "need_rank": entry["need_rank"]})
+        for variant in trainee["rarity_variants"]:
+            sid = variant["skill_set_skill_id"]
+            if sid:
+                to_trainees.setdefault(sid, {"learnable_by": [], "featured_on": []})["featured_on"].append({"trainee_id": trainee["id"], "variant_id": variant["id"], "rarity": variant["rarity"], "skill_level": variant["skill_set_skill_level"]})
+    relations: dict[str, Any] = {"skill_to_cards": to_cards, "skill_to_trainees": to_trainees}
+    summary = {
+        "skills_in_table": len(skill_ids),
+        "sc_skills_on_at_least_one_card": sum(1 for sid in skill_ids if to_cards[sid]),
+        "all_skill_ids_referenced_by_cards": sum(1 for v in to_cards.values() if v),
+        "sc_skills_featured_on_at_least_one_trainee": sum(1 for sid in skill_ids if to_trainees[sid]["featured_on"]),
+        "sc_skills_learnable_by_at_least_one_trainee": sum(1 for sid in skill_ids if to_trainees[sid]["learnable_by"]),
+        "all_skill_ids_learnable_by_at_least_one_trainee": sum(1 for v in to_trainees.values() if v["learnable_by"]),
+        "all_skill_ids_featured_on_at_least_one_trainee": sum(1 for v in to_trainees.values() if v["featured_on"]),
+        "distinct_card_skill_pairs": sum(len(v) for v in to_cards.values()),
+        "known_card_skills_outside_sc_table": sorted({ref["skill_id"] for c in support_cards for ref in c["granted_skills"] if ref["skill_id"] not in set(skill_ids)}),
+        "learnable_skill_ids_outside_sc_table": sorted({e["skill_id"] for t in trainees for e in t["learnable_skills"] if e["skill_id"] not in skill_ids}),
+        "featured_skill_ids_outside_sc_table": sorted({v["skill_set_skill_id"] for t in trainees for v in t["rarity_variants"] if v["skill_set_skill_id"] and v["skill_set_skill_id"] not in skill_ids}),
+        "trainee_learnable_refs_without_sc_definition": sum(1 for t in trainees for e in t["learnable_skills"] if e["skill_id"] not in set(skill_ids)),
+        "trainee_featured_refs_without_sc_definition": sum(1 for t in trainees for v in t["rarity_variants"] if v["skill_set_skill_id"] and v["skill_set_skill_id"] not in set(skill_ids)),
+    }
+    return relations, summary
+
+
 def _write_json(path: Path, value: Any) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
@@ -546,6 +582,7 @@ def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> 
     supports, support_summary = build_support_cards()
     events, event_summary = build_events()
     facts, fact_summary = build_event_facts(skills)
+    relations, relation_summary = build_relations(skills, supports, trainees)
     outputs = {
         "skills.json": skills,
         "trainees.json": trainees,
@@ -553,6 +590,7 @@ def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> 
         "support_cards.json": supports,
         "events.json": events,
         "event_facts.json": facts,
+        "relations.json": relations,
     }
     for name, value in outputs.items():
         _write_json(out_dir / name, value)
@@ -579,6 +617,7 @@ def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> 
             "support_cards": support_summary,
             "events": event_summary,
             "event_facts_smw": fact_summary,
+            "relations": relation_summary,
         },
         "data_status": {
             "skills": "SC-localised skill definitions and EC PT table joined by ID; missing costs stay null.",
