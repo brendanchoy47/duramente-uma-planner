@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from .audit import write_audit
+from .canonical import build_database
 from .raw_loader import DEFAULT_RAW_DIR
 
 
@@ -16,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     audit_p = sub.add_parser("audit", help="audit imported raw module snapshots")
     audit_p.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     audit_p.add_argument("--out-dir", type=Path, default=None)
+    build_p = sub.add_parser("build", help="build canonical SC data from the fresh BWIKI snapshot")
+    build_p.add_argument("--out-dir", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.command == "audit":
         a = write_audit(args.raw_dir, args.out_dir)
@@ -30,5 +33,11 @@ def main(argv: list[str] | None = None) -> int:
         out = args.out_dir or (Path(__file__).resolve().parents[2] / "reports")
         print(f"wrote {Path(out) / 'DATA_AUDIT.md'}")
         return 0
+    if args.command == "build":
+        from .canonical import DATA_DIR
+        m = build_database(args.out_dir or DATA_DIR)
+        for name, count in m["counts"].items():
+            print(name, count)
+        print("wrote canonical data to", args.out_dir or DATA_DIR)
+        return 0
     return 2
-

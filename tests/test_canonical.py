@@ -1,0 +1,126 @@
+"""Integration checks for generated canonical data (run `python -m umaplanner build` first)."""
+
+import json
+from pathlib import Path
+import unittest
+
+from umaplanner.canonical import DATA_DIR
+
+
+def load(name: str):
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+
+
+class CanonicalDatabaseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = load("manifest.json")
+        cls.skills = load("skills.json")
+        cls.by_skill = {s["id"]: s for s in cls.skills}
+        cls.support = load("support_cards.json")
+        cls.by_support = {s["id"]: s for s in cls.support}
+        cls.trainees = load("trainees.json")
+        cls.characters = load("characters.json")
+        cls.events = load("events.json")
+
+    def test_manifest_counts(self):
+        c = self.manifest["counts"]
+        self.assertEqual(self.manifest["schema_version"], "0.1.0")
+        self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
+        self.assertEqual(c["support_cards"]["cards"], 362)
+        self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
+        self.assertEqual(c["support_cards"]["training_type_counts"], {"non-training": 18, "力量": 68, "毅力": 71, "耐力": 65, "智力": 63, "速度": 77})
+        self.assertEqual(c["support_cards"]["unknown_regular_effect_types"], [])
+        self.assertEqual(c["trainees"]["characters"], 136)
+        self.assertEqual(c["trainees"]["characters_named_cn"], 107)
+        self.assertEqual(c["trainees"]["trainees_raw"], 278)
+        self.assertEqual(c["trainees"]["trainees_with_cn_costume_name"], 161)
+        self.assertEqual(c["trainees"]["rarity_variants"], 859)
+        self.assertEqual(c["events"]["events"], 16916)
+        self.assertEqual(c["events"]["raw_source_rows"], 20857)
+
+    def test_skill_example_and_missing_cost_is_null(self):
+        s = self.by_skill["200011"]
+        self.assertEqual(s["name"], "顺时针◎")
+        self.assertEqual(s["pt"], 110)
+        self.assertEqual(s["rarity"], 1)
+        self.assertEqual(s["category"], 0)
+        self.assertEqual(len(s["effects"]), 1)
+        e = s["effects"][0]
+        self.assertEqual(e["condition"], "rotation==1")
+        self.assertEqual(e["duration"], -1)
+        self.assertEqual(e["abilities"][0], {"type": 1, "value": 600000, "value_usage": 1, "target_type": 1, "target_value": 0})
+        # Unique skills and missing non-unique costs are not fabricated as zero.
+        self.assertIsNone(self.by_skill["100011"]["pt"])
+        missing_non_unique = [s for s in self.skills if s["pt"] is None and s["rarity"] in (1, 2) and s["category"] != 5]
+        self.assertTrue(missing_non_unique)
+        self.assertTrue(all(s["pt"] is None for s in missing_non_unique))
+        zero_costs = [s for s in self.skills if s["pt"] == 0]
+        # Nine zero-cost rows exist in the global raw cost table, three fall in sk_cn.
+        self.assertEqual(len(zero_costs), 3)
+        self.assertTrue(all(s["pt_solvable_type"] == 1 for s in zero_costs))
+
+    def test_unique_evolution_pointer_is_not_chara_id(self):
+        self.assertIsNone(self.by_skill["100011"]["unique_skill_id"])
+        evolved = self.by_skill["900011"]
+        self.assertEqual(evolved["unique_skill_id"], "100011")
+        self.assertEqual(evolved["category"], 5)
+
+    def test_support_card_30002_effects(self):
+        card = self.by_support["30002"]
+        self.assertEqual(card["name"], "[在耀眼景色的前方]无声铃鹿")
+        self.assertEqual(card["rarity_label"], "SSR")
+        self.assertEqual(card["training_type_label"], "速度")
+        self.assertEqual(card["granted_skills"], None)
+        totals = {row["grade"]: {e["type"]: e["value"] for e in row["effects"]} for row in card["training_effects"]["totals_by_break"]}
+        # Regular curve + unique effect added once card reaches its unique unlock level.
+        self.assertEqual([totals[g][1] for g in range(5)], [25, 27, 30, 32, 35])   # 友情加成 regular
+        self.assertEqual([totals[g][2] for g in range(5)], [45, 48, 51, 55, 55])   # 干劲 regular 30/33/36/40/40 + unique 15
+        self.assertEqual([totals[g][19] for g in range(5)], [50, 53, 57, 61, 65])  # 得意率
+        self.assertEqual([totals[g][18] for g in range(5)], [20, 20, 20, 20, 20])  # unique 启发发生率
+        self.assertEqual(card["training_effects"]["unique_effect"]["unlock_level"], 30)
+
+    def test_r_card_without_unique_and_special_unique_preserved_raw(self):
+        r = self.by_support["10001"]
+        self.assertEqual(r["rarity_label"], "R")
+        self.assertIsNone(r["unique_effect_id"])
+        totals = {row["grade"]: {e["type"]: e["value"] for e in row["effects"]} for row in r["training_effects"]["totals_by_break"]}
+        self.assertEqual([totals[g].get(1, 0) for g in range(5)], [10, 11, 13, 15, 15])
+        special = self.by_support["30037"]
+        u = special["training_effects"]["unique_effect"]
+        self.assertEqual(u["standard"], [])
+        self.assertEqual(u["special_raw"][0]["type"], 101)
+        self.assertEqual(u["special_raw"][0]["value"], 80)
+        self.assertEqual(len(u["special_raw"][0]["raw"]), 13)
+
+    def test_trainee_join_example_and_null_names(self):
+        t = {x["id"]: x for x in self.trainees}
+        sp = t["100101"]
+        self.assertEqual(sp["chara_name"], "特别周")
+        self.assertEqual(sp["costume_name"], "[特别追梦者]")
+        self.assertTrue(sp["has_cn_costume_name"])
+        self.assertEqual(sp["growth"]["stamina"], 20)
+        self.assertEqual(sp["growth"]["wiz"], 10)
+        self.assertEqual(len(sp["rarity_variants"]), 3)
+        self.assertEqual(sp["rarity_variants"][0]["id"], "10010103")
+        self.assertEqual(sp["rarity_variants"][0]["rarity"], 3)
+        self.assertEqual(sp["rarity_variants"][0]["skill_set_skill_id"], "100011")
+        self.assertEqual(len(sp["learnable_skills"]), 9)
+        unnamed = [x for x in self.trainees if not x["has_cn_costume_name"]]
+        self.assertEqual(len(unnamed), 117)
+        self.assertTrue(all(x["costume_name"] is None for x in unnamed))
+        # Intro is joined from the character-intro table, not the support-card intro table.
+        c = {x["chara_id"]: x for x in self.characters}["1001"]
+        self.assertTrue(c["intro"] and c["intro"].startswith("我叫特别周"))
+        self.assertTrue(c["va"])
+
+    def test_events_are_index_only_and_support_owned_rows_exist(self):
+        self.assertTrue(all(e["choices"] is None and e["choices_status"] == "missing_source" for e in self.events))
+        c = self.manifest["counts"]["events"]
+        self.assertEqual(c["with_choice_data"], 0)
+        self.assertGreater(c["support_card_specific_associations"], 0)
+        self.assertGreater(c["with_cn_name"], 10000)
+
+
+if __name__ == "__main__":
+    unittest.main()

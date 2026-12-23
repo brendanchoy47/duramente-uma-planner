@@ -1,0 +1,416 @@
+"""Build the validated, app-ready Simplified Chinese canonical database."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+from typing import Any, Mapping
+
+from . import __version__
+from .fresh_snapshot import (
+    DATA_MODULES, FRESH_DIR, ROOT, fetch_metadata, load_data, load_raw_module,
+    rows_by_id, table_rows,
+)
+from .lua_tables import LuaParseError, LuaTable
+from .raw_loader import file_sha256
+from .support_effects import (
+    CARD_KIND_LABELS, EFFECT_TYPE_LABELS, LIMIT_BREAK_GRADES, RARITY_LABELS,
+    TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
+)
+
+SCHEMA_VERSION = "0.1.0"
+DATA_DIR = ROOT / "data"
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, LuaTable):
+        return value.to_plain()
+    return value
+
+
+def _int(value: Any) -> int:
+    return int(str(value))
+
+
+def _num(value: Any) -> int | float:
+    text = str(value)
+    if re.fullmatch(r"[+-]?\d+", text):
+        return int(text)
+    return float(text)
+
+
+def _sorted_ids(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return sorted(rows, key=lambda r: (len(str(r["id"])), str(r["id"])))
+
+
+def _text_map(tables: dict[str, LuaTable], name: str) -> dict[str, str]:
+    return {str(r["index"]): str(r["text"]) for r in table_rows(tables, name)}
+
+
+def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    cn = load_data("skills_cn")
+    raw_rows = table_rows(cn, "skill_data")
+    ids = rows_by_id(raw_rows)
+    names = _text_map(cn, "text_data_47")
+    descriptions = _text_map(cn, "text_data_48")
+    if set(names) != set(ids) or set(descriptions) != set(ids):
+        raise ValueError("SC skill text tables do not exactly cover sk_cn.skill_data")
+    db = load_data("db_base")
+    costs = {str(r["id"]): r for r in table_rows(db, "single_mode_skill_need_point")}
+
+    skills: list[dict[str, Any]] = []
+    for sid in sorted(ids, key=lambda x: (len(x), x)):
+        r = ids[sid]
+        effects: list[dict[str, Any]] = []
+        for i in (1, 2, 3):
+            abilities = []
+            for j in (1, 2, 3):
+                if f"ability_type_{i}_{j}" not in r.items:
+                    continue
+                code = _int(r[f"ability_type_{i}_{j}"])
+                if code == 0:
+                    continue
+                abilities.append({
+                    "type": code,
+                    "value": _num(r[f"float_ability_value_{i}_{j}"]),
+                    "value_usage": _int(r[f"ability_value_usage_{i}_{j}"]),
+                    "target_type": _int(r[f"target_type_{i}_{j}"]),
+                    "target_value": _num(r[f"target_value_{i}_{j}"]),
+                })
+            if not abilities and not str(r.get(f"condition_{i}", "")):
+                continue
+            effects.append({
+                "slot": i,
+                "precondition": str(r.get(f"precondition_{i}", "")),
+                "condition": str(r.get(f"condition_{i}", "")),
+                "duration": _num(r[f"float_ability_time_{i}"]),
+                "duration_usage": _int(r[f"ability_time_usage_{i}"]),
+                "cooldown": _num(r[f"float_cooldown_time_{i}"]),
+                "abilities": abilities,
+            })
+        cost = costs.get(sid)
+        unique = str(r.get("unique_skill_id_1", "0"))
+        skills.append({
+            "id": sid,
+            "name": names[sid],
+            "description": descriptions[sid],
+            "rarity": _int(r["rarity"]),
+            "category": _int(r["skill_category"]),
+            "group_id": str(r["group_id"]),
+            "group_rate": _int(r["group_rate"]),
+            "grade_value": _int(r["grade_value"]),
+            "exp_type": _int(r["exp_type"]),
+            "unique_skill_id": None if unique in ("0", "") else unique,
+            "icon_id": str(r.get("icon_id", "")),
+            "pt": None if cost is None else _int(cost["need_skill_point"]),
+            "pt_status_type": None if cost is None else _int(cost["status_type"]),
+            "pt_solvable_type": None if cost is None else _int(cost["solvable_type"]),
+            "effects": effects,
+        })
+    summary = {
+        "rows": len(skills),
+        "named": sum(1 for s in skills if s["name"].strip()),
+        "with_pt_cost": sum(1 for s in skills if s["pt"] is not None),
+        "without_pt_cost": sum(1 for s in skills if s["pt"] is None),
+    }
+    return skills, summary
+
+
+def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    db = load_data("db_base")
+    text = load_data("text_cn")
+    base_rows = table_rows(db, "card_data")
+    rarity_rows = table_rows(db, "card_rarity_data")
+    available_rows = table_rows(db, "available_skill_set")
+    skill_sets = {str(r["id"]): r for r in table_rows(load_data("skill_sets"), "skill_set")}
+    skill_by_id = {s["id"]: s for s in skills}
+
+    chara_names = _text_map(text, "text_data_6")
+    costume_names = _text_map(text, "text_data_5")
+    va = _text_map(text, "text_data_7")
+    birthdays = _text_map(text, "text_data_157")
+    heights = _text_map(text, "text_data_158")
+    taglines = _text_map(text, "text_data_144")
+    intros = _text_map(text, "text_data_163")  # character intros; text_data_88 is support cards
+
+    avail_by_set: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in available_rows:
+        sid = str(r["skill_id"])
+        avail_by_set[str(r["available_skill_set_id"])].append({
+            "skill_id": sid,
+            "name": skill_by_id[sid]["name"] if sid in skill_by_id else None,
+            "need_rank": _int(r["need_rank"]),
+        })
+    for vals in avail_by_set.values():
+        vals.sort(key=lambda x: (x["need_rank"], len(x["skill_id"]), x["skill_id"]))
+
+    rarity_by_card: dict[str, list[LuaTable]] = defaultdict(list)
+    for r in rarity_rows:
+        rarity_by_card[str(r["card_id"])].append(r)
+
+    trainees: list[dict[str, Any]] = []
+    for c in _sorted_ids(base_rows):
+        cid = str(c["id"])
+        chara_id = str(c["chara_id"])
+        variants: list[dict[str, Any]] = []
+        for rr in sorted(rarity_by_card.get(cid, []), key=lambda r: _int(r["rarity"])):
+            set_id = str(rr["skill_set"])
+            skill_set = skill_sets.get(set_id)
+            skill_id = skill_name = skill_level = None
+            if skill_set is not None:
+                for n in range(1, 21):
+                    v = str(skill_set.get(f"skill_id{n}", "0"))
+                    if v not in ("0", ""):
+                        skill_id = v
+                        skill_name = skill_by_id[v]["name"] if v in skill_by_id else None
+                        skill_level = _int(skill_set.get(f"skill_level{n}", "0"))
+                        break
+            variants.append({
+                "id": str(rr["id"]),
+                "rarity": _int(rr["rarity"]),
+                "base_stats": {k: _int(rr[k]) for k in ("speed", "stamina", "pow", "guts", "wiz")},
+                "max_stats": {k: _int(rr[k]) for k in ("max_speed", "max_stamina", "max_pow", "max_guts", "max_wiz")},
+                "aptitudes": {k: _int(rr[k]) for k in (
+                    "proper_distance_short", "proper_distance_mile", "proper_distance_middle", "proper_distance_long",
+                    "proper_running_style_nige", "proper_running_style_senko", "proper_running_style_sashi", "proper_running_style_oikomi",
+                    "proper_ground_turf", "proper_ground_dirt",
+                )},
+                "skill_set_id": set_id,
+                "skill_set_skill_id": skill_id,
+                "skill_set_skill_name": skill_name,
+                "skill_set_skill_level": skill_level,
+                "dress_ids": {"get_dress_id_1": str(rr.get("get_dress_id_1", "0")), "get_dress_id_2": str(rr.get("get_dress_id_2", "0"))},
+            })
+        available_id = str(c.get("available_skill_set_id", "0"))
+        trainees.append({
+            "id": cid,
+            "chara_id": chara_id,
+            "chara_name": chara_names.get(chara_id),
+            "costume_name": costume_names.get(cid),
+            "display_name": ((chara_names.get(chara_id) or "") + (costume_names.get(cid) or "")).strip() or None,
+            "has_cn_costume_name": cid in costume_names,
+            "default_rarity": _int(c["default_rarity"]),
+            "limited_chara": str(c.get("limited_chara", "0")) not in ("0", ""),
+            "running_style": _int(c["running_style"]),
+            "growth": {k: _int(c[f"talent_{k}"]) for k in ("speed", "stamina", "pow", "guts", "wiz")},
+            "available_skill_set_id": available_id,
+            "learnable_skills": avail_by_set.get(available_id, []),
+            "rarity_variants": variants,
+        })
+
+    characters: list[dict[str, Any]] = []
+    for chara_id in sorted({t["chara_id"] for t in trainees}, key=lambda x: (len(x), x)):
+        characters.append({
+            "chara_id": chara_id,
+            "name": chara_names.get(chara_id),
+            "va": va.get(chara_id),
+            "birthday": birthdays.get(chara_id),
+            "height": heights.get(chara_id),
+            "tagline": taglines.get(chara_id),
+            "intro": intros.get(chara_id),
+            "trainee_ids": [t["id"] for t in trainees if t["chara_id"] == chara_id],
+        })
+    summary = {
+        "characters": len(characters),
+        "characters_named_cn": sum(1 for c in characters if c["name"]),
+        "trainees_raw": len(trainees),
+        "trainees_with_cn_costume_name": sum(1 for t in trainees if t["has_cn_costume_name"]),
+        "trainees_without_cn_costume_name": sum(1 for t in trainees if not t["has_cn_costume_name"]),
+        "rarity_variants": sum(len(t["rarity_variants"]) for t in trainees),
+        "trainees_with_learnable_skills": sum(1 for t in trainees if t["learnable_skills"]),
+        "learnable_refs_without_cn_name": sum(1 for t in trainees for x in t["learnable_skills"] if x["name"] is None),
+        "rarity_variants_without_cn_featured_skill_name": sum(1 for t in trainees for v in t["rarity_variants"] if v["skill_set_skill_id"] and v["skill_set_skill_name"] is None),
+    }
+    return trainees, characters, summary
+
+
+def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    data = load_data("support_cn")
+    card_rows = table_rows(data, "support_card_data")
+    effect_rows = table_rows(data, "support_card_effect_table")
+    unique_rows = rows_by_id(table_rows(data, "support_card_unique_effect"))
+    text = load_data("text_cn")
+    names = _text_map(text, "text_data_75")
+    chara_names = _text_map(text, "text_data_6")
+    effects_by_card: dict[str, list[LuaTable]] = defaultdict(list)
+    for r in effect_rows:
+        effects_by_card[str(r["id"])].append(r)
+    missing = sorted(set(str(r["id"]) for r in card_rows) - set(names))
+    if missing:
+        raise ValueError(f"support cards without CN names: {missing[:10]}")
+    cards: list[dict[str, Any]] = []
+    for r in _sorted_ids(card_rows):
+        cid = str(r["id"])
+        rarity = _int(r["rarity"])
+        unique_id = str(r["unique_effect_id"])
+        unique_row = unique_rows.get(unique_id) if unique_id not in ("0", "") else None
+        if unique_id not in ("0", "") and unique_row is None:
+            raise ValueError(f"support card {cid} references missing unique effect {unique_id}")
+        effects = card_training_effects(r, effects_by_card.get(cid, []), unique_row)
+        command_id = str(r.get("command_id", "0"))
+        kind = str(r.get("support_card_type", "0"))
+        cards.append({
+            "id": cid,
+            "name": names[cid],
+            "chara_id": str(r["chara_id"]),
+            "chara_name": chara_names.get(str(r["chara_id"])),
+            "rarity": rarity,
+            "rarity_label": RARITY_LABELS[rarity],
+            "support_card_type": _int(kind),
+            "card_kind_label": CARD_KIND_LABELS.get(kind),
+            "command_id": _int(command_id),
+            "training_type_label": TRAINING_TYPE_LABELS.get(command_id),
+            "command_type": _int(r.get("command_type", "0")),
+            "skill_set_id_raw": str(r.get("skill_set_id", "0")),
+            "granted_skills": None,
+            "granted_skills_status": "missing_source",
+            "start_date_raw": _int(r.get("start_date", "0")),
+            "unique_effect_id": None if unique_id == "0" else unique_id,
+            "training_effects": effects,
+        })
+    all_types = sorted({int(r["type"]) for r in effect_rows})
+    summary = {
+        "cards": len(cards),
+        "rarity_counts": dict(sorted(Counter(c["rarity_label"] for c in cards).items())),
+        "training_type_counts": dict(sorted(Counter(c["training_type_label"] or "non-training" for c in cards).items())),
+        "with_unique_effect": sum(1 for c in cards if c["unique_effect_id"]),
+        "effect_types_in_regular_rows": all_types,
+        "unknown_regular_effect_types": [t for t in all_types if t not in EFFECT_TYPE_LABELS],
+        "cards_with_special_unique_raw": sum(1 for c in cards if c["training_effects"]["unique_effect"] and c["training_effects"]["unique_effect"]["special_raw"]),
+        "granted_skill_mappings": 0,
+    }
+    return cards, summary
+
+
+def build_events() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    ev1 = table_rows(load_data("events1"), "single_mode_story_data")
+    ev2 = table_rows(load_data("events2"), "single_mode_story_data")
+    texts = _text_map(load_data("events_cn_text"), "text_data_181")
+    grouped: dict[str, dict[str, Any]] = {}
+    raw_rows = 0
+    associations: set[tuple[str, ...]] = set()
+    for r in ev1 + ev2:
+        raw_rows += 1
+        sid = str(r["story_id"])
+        short = str(r.get("short_story_id", "0"))
+        card_id = str(r.get("card_id", "0"))
+        chara_id = str(r.get("card_chara_id", "0"))
+        support_id = str(r.get("support_card_id", "0"))
+        support_chara = str(r.get("support_chara_id", "0"))
+        if chara_id != "0":
+            owner_type = "trainee_specific" if card_id != "0" else "character_common"
+        elif support_id != "0":
+            owner_type = "support_card_specific"
+        elif support_chara != "0":
+            owner_type = "support_character_common"
+        else:
+            owner_type = "common"
+        g = grouped.setdefault(sid, {"short_ids": set(), "owners": set()})
+        if short != "0":
+            g["short_ids"].add(short)
+        assoc = (owner_type, card_id, chara_id, support_id, support_chara)
+        g["owners"].add(assoc)
+        associations.add((sid,) + assoc)
+    events: list[dict[str, Any]] = []
+    for sid, g in grouped.items():
+        shorts = sorted(g["short_ids"], key=lambda x: (len(x), x))
+        name = texts.get(sid)
+        if not name:
+            for short in shorts:
+                if texts.get(short):
+                    name = texts[short]
+                    break
+        owners = []
+        for owner_type, card_id, chara_id, support_id, support_chara in sorted(g["owners"]):
+            owners.append({
+                "owner_type": owner_type,
+                "card_id": None if card_id == "0" else card_id,
+                "card_chara_id": None if chara_id == "0" else chara_id,
+                "support_card_id": None if support_id == "0" else support_id,
+                "support_chara_id": None if support_chara == "0" else support_chara,
+            })
+        events.append({
+            "story_id": sid,
+            "short_story_ids": shorts,
+            "name": name,
+            "owners": owners,
+            "choices": None,
+            "choices_status": "missing_source",
+        })
+    events.sort(key=lambda e: (len(e["story_id"]), e["story_id"]))
+    summary = {
+        "events": len(events),
+        "raw_source_rows": raw_rows,
+        "duplicate_raw_rows_consolidated": raw_rows - len(events),
+        "distinct_story_owner_associations": len(associations),
+        "with_cn_name": sum(1 for e in events if e["name"]),
+        "without_cn_name": sum(1 for e in events if not e["name"]),
+        "owner_associations_by_type": dict(sorted(Counter(a[1] for a in associations).items())),
+        "events_with_multiple_owners": sum(1 for e in events if len(e["owners"]) > 1),
+        "support_card_specific_associations": sum(1 for a in associations if a[1] == "support_card_specific"),
+        "distinct_support_cards_with_specific_events": len({a[4] for a in associations if a[1] == "support_card_specific" and a[4] != "0"}),
+        "with_choice_data": 0,
+    }
+    return events, summary
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> dict[str, Any]:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    skills, skill_summary = build_skills()
+    trainees, characters, trainee_summary = build_trainees(skills)
+    supports, support_summary = build_support_cards()
+    events, event_summary = build_events()
+    outputs = {
+        "skills.json": skills,
+        "trainees.json": trainees,
+        "characters.json": characters,
+        "support_cards.json": supports,
+        "events.json": events,
+    }
+    for name, value in outputs.items():
+        _write_json(out_dir / name, value)
+
+    raw_files = {}
+    for key, filename in DATA_MODULES.items():
+        p = snapshot_dir / filename
+        raw_files[key] = {"filename": filename, "bytes": p.stat().st_size, "sha256": file_sha256(p)}
+    try:
+        fetched = fetch_metadata(str(snapshot_dir))
+    except FileNotFoundError:
+        fetched = {"pages": {}}
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "generator_version": __version__,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "locale": "zh-Hans-CN",
+        "primary_server": "SC",
+        "snapshot_directory": str(snapshot_dir.relative_to(ROOT)).replace("\\", "/"),
+        "sources": raw_files,
+        "counts": {
+            "skills": skill_summary,
+            "trainees": trainee_summary,
+            "support_cards": support_summary,
+            "events": event_summary,
+        },
+        "data_status": {
+            "skills": "SC-localised skill definitions and EC PT table joined by ID; missing costs stay null.",
+            "support_training_effects": "Computed from CN raw curves using BWIKI helper interpolation; code labels from raw helper module. Special unique-effect codes >=100 preserved raw but not decoded.",
+            "support_granted_skills": "MISSING. Raw support cards reference skill-set IDs not present in fetched skill_set table. Not inferred from names.",
+            "trainee_skill_sets": "skill_set gives the single featured/unique reference per rarity row; learnable_skills comes from available_skill_set. Meaning of each field should be documented in UI.",
+            "events": "Index only: story IDs, owner relations, CN names from event text. Choice effects/hints are not yet sourced.",
+            "release_status": "Rows present in raw modules are not proof of live-server release. has_cn_costume_name / CN names are catalogue hints only.",
+            "scenario_skills": "Missing.",
+        },
+        "fetched_pages": fetched.get("pages", {}),
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "audit_summary.json").write_text(json.dumps(manifest["counts"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return manifest

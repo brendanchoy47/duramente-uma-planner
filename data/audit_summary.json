@@ -1,0 +1,85 @@
+{
+  "skills": {
+    "rows": 1289,
+    "named": 1289,
+    "with_pt_cost": 730,
+    "without_pt_cost": 559
+  },
+  "trainees": {
+    "characters": 136,
+    "characters_named_cn": 107,
+    "trainees_raw": 278,
+    "trainees_with_cn_costume_name": 161,
+    "trainees_without_cn_costume_name": 117,
+    "rarity_variants": 859,
+    "trainees_with_learnable_skills": 276,
+    "learnable_refs_without_cn_name": 378,
+    "rarity_variants_without_cn_featured_skill_name": 353
+  },
+  "support_cards": {
+    "cards": 362,
+    "rarity_counts": {
+      "R": 104,
+      "SR": 73,
+      "SSR": 185
+    },
+    "training_type_counts": {
+      "non-training": 18,
+      "力量": 68,
+      "智力": 63,
+      "毅力": 71,
+      "耐力": 65,
+      "速度": 77
+    },
+    "with_unique_effect": 258,
+    "effect_types_in_regular_rows": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      25,
+      26,
+      27,
+      28,
+      30,
+      31
+    ],
+    "unknown_regular_effect_types": [],
+    "cards_with_special_unique_raw": 109,
+    "granted_skill_mappings": 0
+  },
+  "events": {
+    "events": 16916,
+    "raw_source_rows": 20857,
+    "duplicate_raw_rows_consolidated": 3941,
+    "distinct_story_owner_associations": 17376,
+    "with_cn_name": 11153,
+    "without_cn_name": 5763,
+    "owner_associations_by_type": {
+      "character_common": 12974,
+      "common": 1650,
+      "support_card_specific": 1230,
+      "support_character_common": 535,
+      "trainee_specific": 987
+    },
+    "events_with_multiple_owners": 279,
+    "support_card_specific_associations": 1230,
+    "distinct_support_cards_with_specific_events": 428,
+    "with_choice_data": 0
+  }
+}
