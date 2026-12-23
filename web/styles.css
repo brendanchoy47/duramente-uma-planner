@@ -53,6 +53,7 @@ button { cursor: pointer; }
 }
 .nav a:hover { background: rgba(255,255,255,.09); color: #fff; }
 .nav a.active { background: rgba(247, 198, 103, .18); color: #ffe0a3; box-shadow: inset 0 0 0 1px rgba(247, 198, 103, .32); font-weight: 600; }
+.nav-beta { display: inline-block; font-size: 9px; line-height: 1.4; letter-spacing: .3px; padding: 1px 5px; border-radius: 5px; margin-left: 3px; background: rgba(247, 198, 103, .2); color: #ffe0a3; vertical-align: 1px; }
 
 #view { max-width: 1240px; margin: 0 auto; padding: 30px 24px 48px; min-height: 70vh; outline: none; }
 .loading-panel { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 45vh; color: var(--muted); }
@@ -237,6 +238,8 @@ button { cursor: pointer; }
 details.curves { margin-top: 16px; }
 details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600; font-size: 13px; padding: 5px 0; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.skill-subhead { font-size: 12.5px; font-weight: 700; color: #4d5864; margin: 13px 0 7px; }
+.skill-subhead span { font: 600 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--brand); background: var(--teal-soft); border-radius: 6px; padding: 1px 6px; margin-left: 3px; }
 .tag { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid #ece4d5; }
 .tag.missing { color: #9a7a3a; background: #fff8eb; border-style: dashed; }
 .tag .rank { color: var(--muted); font-size: 11px; margin-left: 4px; }
@@ -258,6 +261,53 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .owner-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .owner-table td, .owner-table th { text-align: left; border-bottom: 1px solid var(--line); padding: 8px; }
 
+/* Skill-coverage recommender */
+.rec-picker { position: relative; flex: 1 1 360px; }
+.rec-picker .search-wrap { display: block; }
+.rec-suggestions { margin-top: 8px; display: grid; gap: 5px; max-height: 300px; overflow-y: auto; }
+.rec-suggest { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: inherit; border-radius: 10px; padding: 8px 11px; }
+.rec-suggest:hover, .rec-suggest:focus-visible { border-color: #98bfb8; background: #f3faf8; outline: none; }
+.rec-suggest .nm { font-weight: 600; font-size: 13.5px; }
+.rec-suggest .nm small { font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); margin-left: 6px; }
+.rec-suggest .avail { font-size: 11.5px; color: var(--brand); white-space: nowrap; }
+.rec-selected { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; min-height: 28px; }
+.rec-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--teal-soft); color: #124f4b; border: 1px solid #b6dcd4; border-radius: 10px; padding: 5px 7px 5px 11px; font-size: 13px; font-weight: 600; }
+.rec-chip .jp { font-weight: 400; color: #558078; font-size: 11px; }
+.rec-chip button { border: 0; background: rgba(18,79,75,.1); color: inherit; border-radius: 6px; width: 20px; height: 20px; line-height: 1; font-size: 14px; display: grid; place-items: center; }
+.rec-chip button:hover { background: rgba(18,79,75,.24); }
+.rec-empty-selected { color: var(--muted); font-size: 13px; padding: 3px 1px; }
+.rec-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: #53606e; }
+.rec-options label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.rec-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.rec-how .step { background: var(--surface-2); border: 1px solid #ebe3d4; border-radius: 12px; padding: 11px 13px; font-size: 12.5px; color: #535f6c; line-height: 1.7; }
+.rec-how .step b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
+.rec-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 2px 2px 13px; }
+.rec-summary .big { font: 700 24px Georgia, serif; color: var(--brand); }
+.rec-summary .txt { color: var(--muted); font-size: 13px; }
+.rec-top { margin-bottom: 18px; }
+.rec-top h2, .rec-list-title { font-size: 16px; margin: 0 0 10px; }
+.rec-candidates { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.rec-candidate { position: relative; border: 1px solid var(--line); background: var(--surface); border-radius: 13px; padding: 11px 10px 10px; text-align: left; color: inherit; overflow: hidden; transition: transform .14s, box-shadow .14s; }
+.rec-candidate:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.rec-candidate .rank-no { font: 700 10px Georgia, serif; color: var(--gold); letter-spacing: .5px; }
+.rec-candidate .c-name { font-size: 12.5px; font-weight: 700; line-height: 1.55; margin: 3px 0 6px; overflow-wrap: anywhere; }
+.rec-candidate .c-meta { font-size: 11px; color: var(--muted); }
+.rec-candidate .c-hit { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 700; background: var(--gold-soft); color: #805713; padding: 1px 6px; border-radius: 6px; }
+.rec-list { display: grid; gap: 9px; }
+.rec-row { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
+.rec-row .r-rank { font: 700 15px Georgia, serif; color: #a49880; width: 27px; flex: none; padding-top: 2px; }
+.rec-row .r-body { flex: 1; min-width: 0; }
+.rec-row .r-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.rec-row .r-name { font-weight: 700; font-size: 14.5px; line-height: 1.5; background: none; border: 0; padding: 0; color: var(--brand); text-align: left; text-decoration: underline; text-decoration-color: #a8cec7; text-underline-offset: 3px; }
+.rec-row .r-name:hover { color: #0a3735; text-decoration-color: var(--brand); }
+.rec-row .r-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.rec-row .r-score { flex: none; font-size: 12px; font-weight: 700; background: var(--teal-soft); color: var(--brand); border-radius: 8px; padding: 3px 9px; white-space: nowrap; }
+.rec-row .r-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rec-row .r-tags .tag { font-size: 12px; padding: 3px 8px; background: #fff; }
+.rec-row .tag .src-event { color: #805713; background: var(--gold-soft); border-radius: 4px; padding: 0 4px; font-size: 10px; margin-left: 4px; }
+.rec-row .tag .src-training { color: #1a5c55; background: var(--teal-soft); border-radius: 4px; padding: 0 4px; font-size: 10px; margin-left: 4px; }
+.rec-warning { margin-top: 16px; }
+
 .footer { max-width: 1240px; margin: 0 auto; padding: 22px 24px 34px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
 .footer p { margin: 3px 0; }
 .fineprint { line-height: 1.8; }
@@ -265,6 +315,7 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 
 @media (max-width: 1050px) {
+  .rec-candidates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-supports { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-trainees { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .grid-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -272,6 +323,10 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
   .home-columns { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+  .rec-how { grid-template-columns: 1fr; }
+  .rec-candidates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-row { padding: 11px 12px; gap: 8px; }
+  .rec-row .r-rank { width: 22px; }
   .topbar-inner { padding: 11px 15px; gap: 8px; }
   .brand-mark { width: 35px; height: 35px; font-size: 22px; border-radius: 10px 10px 10px 3px; }
   .brand-text strong { font-size: 17px; }

@@ -10,10 +10,11 @@ const ui = {
   supports: { q: "", rarity: "all", type: "all", page: 0 },
   trainees: { q: "", style: "all", localizedOnly: true, page: 0 },
   events: { q: "", namedOnly: true, page: 0 },
+  recommend: { q: "", selected: [], requireAll: false },
 };
 let renderToken = 0;
 
-const ROUTES = ["home", "skills", "supports", "trainees", "events"];
+const ROUTES = ["home", "skills", "supports", "trainees", "events", "recommend"];
 const PAGE_SKILLS = 36;
 const PAGE_SUPPORTS = 24;
 const PAGE_TRAINEES = 25;
@@ -150,7 +151,7 @@ async function renderHome() {
         <h2>数据状态 · 已验证的内容</h2>
         <ul class="status-list">
           <li><span class="dot"></span><span><strong>技能：</strong>${skills.rows} 个 SC 本地化技能，中文名、描述、技能代码与原始效果槽完整；PT 费用已按技能 ID 关联，空值保留为未收录。</span></li>
-          <li><span class="dot"></span><span><strong>支援卡：</strong>${sc.cards} 张卡的稀有度、卡种与训练类型已由原始字段与公开图鉴交叉验证；训练加成曲线可按突破阶段计算。</span></li>
+          <li><span class="dot"></span><span><strong>支援卡：</strong>${sc.cards} 张卡的稀有度、卡种与训练类型已交叉验证；训练加成可按 0–4 破计算；<strong>${sc.cards_with_any_skills} 张卡</strong>已整理出事件技能与训练技能清单，共关联 ${sc.distinct_skills_known_on_cards} 个不同技能。</span></li>
           <li><span class="dot"></span><span><strong>育成角色：</strong>角色名、服装名、成长率、学习技能表、各稀有度基础属性与专属技能引用已整理，来自最新原始快照 ${tr.rarity_variants} 条稀有度记录。</span></li>
           <li><span class="dot warn"></span><span><strong>事件：</strong>${compactNumber(ev.events)} 个事件 ID 的归属关系与可用中文名已建索引；并从社区事实库接入 ${compactNumber(f.facts_with_event_id)} 条事件的选项效果片段，其中 ${compactNumber(f.facts_with_related_skills)} 条列出了关联技能。</span></li>
         </ul>
@@ -159,7 +160,8 @@ async function renderHome() {
       <section class="panel">
         <h2>还没拿到的数据</h2>
         <ul class="status-list">
-          <li><span class="dot warn"></span><span><strong>支援卡技能覆盖不全：</strong>已从事件事实关联出 <strong>${sc.cards_with_known_event_skills} / ${sc.cards}</strong> 张卡已知的事件关联技能，但其余 ${sc.cards - sc.cards_with_known_event_skills} 张暂无记录；训练启发与完整技能池仍缺，推荐算法暂不开放。</span></li>
+          <li><span class="dot warn"></span><span><strong>支援卡的少量例外：</strong>${sc.cards_with_no_listed_skills.length} 张卡在 Wiki 技能属性中未列出事件/训练技能；事件技能引用中有 6 处指向 ID <code>202992</code>，该技能不在当前 SC 技能定义表中，已保留原始名称并标记为未本地化。</span></li>
+          <li><span class="dot warn"></span><span><strong>部分特殊固有加成未解码：</strong>${sc.cards_with_special_unique_raw} 张卡的固有加成包含类型代码 ≥ 100 的特殊效果，原始数值已保留，但未计入常规加成合计。</span></li>
           <li><span class="dot warn"></span><span><strong>事件效果仍是部分：</strong>${compactNumber(f.facts_with_event_id)} 条事实含选项效果片段，但并非全部事件；原始事件模块本身只有归属。</span></li>
           <li><span class="dot miss"></span><span><strong>剧本专属技能：</strong>尚未收录，不能据此外推剧本可得技能。</span></li>
           <li><span class="dot warn"></span><span><strong>部分数值：</strong>${skills.without_pt_cost} 个 SC 技能在费用表中无对应行，页面显示为“未收录”，不显示为 0 或免费。</span></li>
@@ -168,8 +170,9 @@ async function renderHome() {
           <a class="quick-link" href="#/skills">浏览技能 →</a>
           <a class="quick-link" href="#/supports">查看支援卡加成 →</a>
           <a class="quick-link" href="#/trainees">查找赛马娘 →</a>
+          <a class="quick-link" href="#/recommend">试试配卡推荐（初版） →</a>
         </div>
-        <p class="disclaimer">配卡推荐功能尚未开放：事件事实只覆盖了部分支援卡，不能代表完整技能池。任何以此声称“最优配卡”的结果都会误导，先把数据补齐再启用推荐。</p>
+        <p class="disclaimer">下一步是配卡推荐：现在已有“技能 ↔ 支援卡”的事件/训练来源关系，但推荐结果仍需明确说明假设（目标技能权重、卡牌突破、剧本与随机启发），不能把来源清单当作必定获得的保证。</p>
       </section>
     </div>`;
 }
@@ -309,7 +312,7 @@ function supportTile(card) {
     </div>
     <div class="support-body">
       <div class="support-name">${esc(card.name)}</div>
-      <div class="support-known ${card.granted_skills.length ? "has-skills" : ""}">${card.granted_skills.length ? `事件技能 ${card.granted_skills.length} 项` : "技能待补"}</div>
+      <div class="support-known ${card.granted_skills.length ? "has-skills" : ""}">${card.granted_skills.length ? `事件 ${card.event_skills.length} · 训练 ${card.training_skills.length}` : "来源未列出技能"}</div>
       <div class="support-sub"><span>#${esc(card.id)}</span><span>${esc(card.chara_name || "支援角色")}</span></div>
     </div>
   </button>`;
@@ -349,11 +352,12 @@ function openSupport(card, grade = 0) {
         ${standard.length ? `<div class="totals-grid">${standard.map((e) => `<div class="total-tile"><span>${esc(e.label)}</span><b>+${fmt(e.value)}</b></div>`).join("")}</div>` : ""}
         ${special.length ? `<div class="notice warn"><strong>特殊固有加成（原始编码）：</strong>${special.map((e) => `类型 ${e.type} · 数值 ${e.value}`).join("；")}。其类型代码 ≥ 100，含义尚未解码，因此没有计入上方的常规加成合计。</div>` : ""}
       ` : `<div class="notice">这张 R 卡没有固有加成记录。</div>`}
-      <h3>事件关联技能</h3>
+      <h3>事件技能与训练技能</h3>
       ${card.granted_skills.length ? `
-        <div class="tag-list">${card.granted_skills.map((s) => `<span class="tag ${s.in_sc_skill_table ? "" : "missing"}">${esc(s.name || s.name_jp)} <span class="rank">#${esc(s.skill_id)} · ${s.event_ids.length} 个事件</span></span>`).join("")}</div>
-        <div class="notice warn"><strong>部分来源：</strong>以上技能由该支援卡 ID 名下的社区事件事实中的“关联技能”整理而来。公开事实目前只为部分事件建档，卡片的其他事件、训练启发或完整技能池仍可能缺失。</div>
-      ` : `<div class="notice danger"><strong>暂无已知事件关联技能：</strong>公开社区事实库中没有这张卡名下的关联技能记录。这不等于该卡不提供技能；原始 <code>skill_set_id</code>（${esc(card.skill_set_id_raw)}）仍未解析。</div>`}
+        ${card.event_skills.length ? `<div class="skill-subhead">事件技能 <span>${card.event_skills.length}</span></div><div class="tag-list">${card.event_skills.map((s) => `<span class="tag ${s.in_sc_skill_table ? "" : "missing"}" title="${s.in_sc_skill_table ? "可在技能图鉴查看" : "当前 SC 技能定义表未收录此 ID"}">${esc(s.name || s.name_jp || s.skill_id)}${s.name_jp && s.in_sc_skill_table ? ` <span class="rank">${esc(s.name_jp)}</span>` : ""} <span class="rank">#${esc(s.skill_id)}${s.in_sc_skill_table ? "" : " · 不在 SC 技能表"}</span></span>`).join("")}</div>` : ""}
+        ${card.training_skills.length ? `<div class="skill-subhead">训练技能（所持技能） <span>${card.training_skills.length}</span></div><div class="tag-list">${card.training_skills.map((s) => `<span class="tag ${s.in_sc_skill_table ? "" : "missing"}">${esc(s.name || s.name_jp || s.skill_id)}${s.name_jp ? ` <span class="rank">${esc(s.name_jp)}</span>` : ""} <span class="rank">#${esc(s.skill_id)}</span></span>`).join("")}</div>` : ""}
+        <div class="notice info" style="margin-top:14px"><strong>来源说明：</strong>清单取自该卡 Wiki 页面的语义属性「事件技能id」与「所持技能id」，并与页面实际展示的技能标签核对。这些是卡片可涉及的技能来源；是否触发、随机权重与最终 hint 等级取决于事件选项、训练与突破，不应理解为必定获得。</div>
+      ` : `<div class="notice info"><strong>来源未列出技能：</strong>该卡的 Wiki 支援卡页面明确列出“无事件技能、无训练技能”（或对应属性为空）。这是来源记录本身为空；原始 <code>skill_set_id</code>（${esc(card.skill_set_id_raw)}）仍未解析。</div>`}
     </div>`);
   modalRoot.querySelectorAll("[data-break]").forEach((btn) => btn.addEventListener("click", () => openSupport(card, Number(btn.dataset.break))));
 }
@@ -366,7 +370,7 @@ async function renderSupports() {
   for (const c of cards) { const t = supportType(c); typeCounts[t] = (typeCounts[t] || 0) + 1; }
   const types = TYPE_ORDER.filter((t) => typeCounts[t]);
   view.innerHTML = `
-    ${pageHead("支援卡图鉴", `362 张简体中文支援卡。训练加成可由原始曲线按 0–4 破精确计算；已为 ${manifest.counts.support_cards.cards_with_known_event_skills} 张卡整理出部分事件关联技能，完整技能池仍在补齐。`, `<span class="snapshot-pill">${esc(manifest.snapshot_directory.split("/").pop())} 快照</span>`)}
+    ${pageHead("支援卡图鉴", `362 张简体中文支援卡。训练加成可由原始曲线按 0–4 破计算；${manifest.counts.support_cards.cards_with_any_skills} 张卡已列出事件技能与/或训练技能，另有 ${manifest.counts.support_cards.cards_with_no_listed_skills.length} 张卡的来源清单为空。`, `<span class="snapshot-pill">${esc(manifest.snapshot_directory.split("/").pop())} 快照</span>`)}
     <section class="toolbar" aria-label="支援卡筛选">
       <div class="toolbar-row">
         <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索支援卡</span><input id="support-q" class="search-input" type="search" placeholder="搜索支援卡名称、角色名或 ID…" autocomplete="off" value="${esc(st.q)}"></label>
@@ -619,16 +623,180 @@ async function renderEvents() {
   draw();
 }
 
+/* ------------------------------------------------------------- recommend */
+
+/**
+ * Initial rules-based recommender: equal-weight coverage of explicitly chosen
+ * target skills using verified card event/training-skill lists.
+ * It makes no claim about training stat value or real-world pull rates.
+ */
+async function renderRecommend() {
+  const [cards, skills] = await Promise.all([load("support_cards.json"), load("skills.json")]);
+  const skillById = new Map(skills.map((s) => [s.id, s]));
+  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const st = ui.recommend;
+  st.selected = st.selected.filter((sid) => skillById.has(sid));
+
+  // skill_id -> sets of card IDs that list it as an event / training skill
+  const coverage = new Map();
+  for (const s of skills) coverage.set(s.id, { eventCards: new Set(), trainingCards: new Set() });
+  for (const card of cards) {
+    for (const s of card.event_skills) coverage.get(s.skill_id)?.eventCards.add(card.id);
+    for (const s of card.training_skills) coverage.get(s.skill_id)?.trainingCards.add(card.id);
+  }
+  const offered = (sid) => {
+    const c = coverage.get(sid);
+    if (!c) return { event: 0, training: 0, either: 0 };
+    const either = new Set([...c.eventCards, ...c.trainingCards]);
+    return { event: c.eventCards.size, training: c.trainingCards.size, either: either.size };
+  };
+
+  view.innerHTML = `
+    ${pageHead("配卡推荐 · 技能覆盖", "选择你想让支援卡提供的技能，按“事件技能 / 训练技能”的命中覆盖给出候选卡。这是透明的初版规则模型，不是最优解或节奏榜。", `<span class="snapshot-pill">初版 · 等权覆盖</span>`)}
+    <section class="toolbar" aria-label="选择目标技能">
+      <div class="toolbar-row" style="align-items:flex-start">
+        <div class="rec-picker">
+          <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索要支援卡提供的技能</span><input id="rec-q" class="search-input" type="search" placeholder="搜索技能名或 ID，例如：速度之星、不遗余力、777…" autocomplete="off" value="${esc(st.q)}"></label>
+          <div class="rec-suggestions" id="rec-suggestions" aria-label="可选技能"></div>
+        </div>
+      </div>
+      <div class="rec-selected" id="rec-selected" aria-live="polite"></div>
+      <div class="rec-options">
+        <label><input id="rec-require-all" type="checkbox" ${st.requireAll ? "checked" : ""}>只显示覆盖全部所选技能的支援卡</label>
+        <button class="clear-btn" type="button" id="rec-clear">清空已选技能</button>
+      </div>
+    </section>
+    <section class="panel" style="margin-bottom:16px">
+      <div class="rec-how">
+        <div class="step"><b>① 选目标技能</b>从简体中文技能表选择你要的技能，可多选。每个目标技能同等重要。</div>
+        <div class="step"><b>② 查卡的技能清单</b>支援卡页面的「事件技能」与「训练技能（所持技能）」都会参与匹配。同一张卡重复列出来源只算命中一次。</div>
+        <div class="step"><b>③ 排序与解释</b>先比命中技能数；平手比命中事件技能数，再比稀有度。每张结果卡都列出命中的技能及来源，点击可看完整效果。</div>
+      </div>
+    </section>
+    <div id="rec-results" aria-live="polite"></div>`;
+
+  const suggestionsEl = document.getElementById("rec-suggestions");
+  const selectedEl = document.getElementById("rec-selected");
+  const input = document.getElementById("rec-q");
+
+  function drawSuggestions() {
+    const q = st.q.trim().toLowerCase();
+    let list;
+    if (q) {
+      list = skills.filter((s) => s.name.toLowerCase().includes(q) || s.id.includes(q));
+      list.sort((a, b) => offered(b.id).either - offered(a.id).either || a.name.localeCompare(b.name, "zh"));
+      list = list.slice(0, 12);
+    } else {
+      list = skills.filter((s) => offered(s.id).either > 0).sort((a, b) => offered(b.id).either - offered(a.id).either || a.id.localeCompare(b.id)).slice(0, 10);
+    }
+    if (!q) suggestionsEl.innerHTML = `<div class="summary-row" style="margin:2px 2px 3px"><span>被支援卡列出最多的技能（点击添加）</span></div>` + list.map(suggestRow).join("");
+    else suggestionsEl.innerHTML = list.length ? list.map(suggestRow).join("") : `<div class="summary-row" style="margin:3px"><span>技能表中没有匹配“${esc(st.q.trim())}”的技能</span></div>`;
+    function suggestRow(s) {
+      const cov = offered(s.id);
+      const already = st.selected.includes(s.id);
+      return `<button type="button" class="rec-suggest" data-add-skill="${esc(s.id)}" ${already ? "disabled style='opacity:.5;cursor:default'" : ""}><span class="nm">${esc(s.name)}<small>#${esc(s.id)}</small></span><span class="avail">${already ? "已选择" : cov.either ? `事件 ${cov.event} 张 · 训练 ${cov.training} 张` : "支援卡清单中未出现"}</span></button>`;
+    }
+  }
+
+  function drawSelected() {
+    if (!st.selected.length) {
+      selectedEl.innerHTML = `<span class="rec-empty-selected">还没有选择目标技能。可以先从上方热门技能开始，或直接搜索。</span>`;
+    } else {
+      selectedEl.innerHTML = st.selected.map((sid) => {
+        const s = skillById.get(sid);
+        return `<span class="rec-chip">${esc(s.name)} <span class="jp">#${esc(sid)}</span><button type="button" data-remove-skill="${esc(sid)}" aria-label="移除 ${esc(s.name)}">×</button></span>`;
+      }).join("");
+    }
+    drawResults();
+  }
+
+  function rankedResults() {
+    if (!st.selected.length) return [];
+    const wanted = st.selected;
+    const rows = [];
+    for (const card of cards) {
+      const matches = [];
+      let eventCoverage = 0;
+      for (const sid of wanted) {
+        const eventHit = card.event_skills.some((s) => s.skill_id === sid);
+        const trainingHit = card.training_skills.some((s) => s.skill_id === sid);
+        if (eventHit || trainingHit) {
+          matches.push({ skill: skillById.get(sid), event: eventHit, training: trainingHit });
+          if (eventHit) eventCoverage += 1;
+        }
+      }
+      if (!matches.length) continue;
+      if (st.requireAll && matches.length !== wanted.length) continue;
+      rows.push({ card, matches, coverage: matches.length, eventCoverage });
+    }
+    const rarityRank = { SSR: 3, SR: 2, R: 1 };
+    rows.sort((a, b) => b.coverage - a.coverage || b.eventCoverage - a.eventCoverage || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || a.card.id.localeCompare(b.card.id));
+    return rows;
+  }
+
+  function drawResults() {
+    const root = document.getElementById("rec-results");
+    if (!st.selected.length) {
+      root.innerHTML = `<div class="empty-state"><strong>选择目标技能后，这里会出现候选支援卡</strong>例如选「速度之星」「不遗余力」「777」，看看哪些卡同时列出这些技能，以及各自是事件技能还是训练技能。</div>`;
+      return;
+    }
+    const wantedAvailable = st.selected.filter((sid) => offered(sid).either > 0);
+    const noCoverage = st.selected.filter((sid) => offered(sid).either === 0);
+    const rows = rankedResults();
+    const top = rows.slice(0, 6);
+    root.innerHTML = `
+      <div class="rec-summary"><span class="big">${rows.length}</span><span class="txt">张支援卡${st.requireAll ? "覆盖全部" : "至少列出 1 个"}所选目标技能（共 ${cards.length} 张）${rows.length ? ` · 最高命中 ${rows[0].coverage} / ${st.selected.length}` : ""}</span></div>
+      ${noCoverage.length ? `<div class="notice warn"><strong>没有卡片清单命中：</strong>${noCoverage.map((sid) => `${esc(skillById.get(sid).name)}（#${esc(sid)}）`).join("、")}。这些技能可能只能通过育成或其它途径获得，或不在当前支援卡事件/训练技能清单中。</div>` : ""}
+      ${rows.length ? `
+        <section class="rec-top">
+          <h2>候选组合 · 前 6 张</h2>
+          <div class="rec-candidates">${top.map((r, i) => `<button type="button" class="rec-candidate" data-open-card="${esc(r.card.id)}"><div class="rank-no">#${i + 1} PICK</div><div class="c-name">${esc(r.card.name)}</div><div class="c-meta">${esc(r.card.rarity_label)} · ${esc(supportType(r.card))}</div><span class="c-hit">命中 ${r.coverage}/${st.selected.length}</span></button>`).join("")}</div>
+          <div class="legend">这是按命中数排出的前 6 张候选，不是经过全局最优化的完整卡组；没有考虑卡牌之间的替代、训练属性收益、突破成本或友人位限制。</div>
+        </section>
+        <h2 class="rec-list-title">全部匹配支援卡 · 共 ${rows.length} 张</h2>
+        <div class="rec-list">${rows.map((r, i) => `<article class="rec-row">
+          <div class="r-rank">${String(i + 1).padStart(2, "0")}</div>
+          <div class="r-body">
+            <div class="r-head"><div><button type="button" class="r-name" data-open-card="${esc(r.card.id)}">${esc(r.card.name)}</button><div class="r-meta">#${esc(r.card.id)} · ${esc(r.card.rarity_label)} · ${esc(supportType(r.card))} · ${esc(r.card.chara_name || "支援角色")}</div></div><span class="r-score">命中 ${r.coverage} / ${st.selected.length}${r.eventCoverage ? ` · 事件 ${r.eventCoverage}` : ""}</span></div>
+            <div class="r-tags">${r.matches.map((m) => `<span class="tag">${esc(m.skill.name)}${m.event ? `<span class="src-event">事件</span>` : ""}${m.training ? `<span class="src-training">训练</span>` : ""}</span>`).join("")}</div>
+          </div>
+        </article>`).join("")}</div>
+      ` : `<div class="empty-state"><strong>${st.requireAll ? "没有卡同时覆盖全部所选技能" : "没有支援卡命中这些技能"}</strong>${st.requireAll ? "取消“只显示覆盖全部所选技能”，可以看到部分覆盖的候选。" : "试试移除命中为空的技能，或换一个目标。"}</div>`}
+      <div class="notice warn rec-warning"><strong>模型边界：</strong>本页只计算“所选目标技能是否出现在支援卡的事件技能 / 训练技能清单中”。每个目标等权计 1 分；平手依次按事件技能命中数、稀有度（SSR &gt; SR &gt; R）排序。它不评估一张卡的整体训练强度、技能的实际收益、触发概率、上限突破或持有情况，因此是候选筛选器，而不是“最强配卡”结论。</div>`;
+    root.querySelectorAll("[data-open-card]").forEach((btn) => btn.addEventListener("click", () => { const c = cardById.get(btn.dataset.openCard); if (c) openSupport(c, 0); }));
+  }
+
+  suggestionsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-add-skill]");
+    if (!btn || btn.disabled) return;
+    const sid = btn.dataset.addSkill;
+    if (!st.selected.includes(sid)) st.selected.push(sid);
+    st.q = ""; input.value = "";
+    drawSuggestions(); drawSelected();
+  });
+  selectedEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove-skill]");
+    if (!btn) return;
+    st.selected = st.selected.filter((sid) => sid !== btn.dataset.removeSkill);
+    drawSuggestions(); drawSelected();
+  });
+  input.addEventListener("input", (e) => { st.q = e.target.value; drawSuggestions(); });
+  document.getElementById("rec-require-all").addEventListener("change", (e) => { st.requireAll = e.target.checked; drawResults(); });
+  document.getElementById("rec-clear").addEventListener("click", () => { st.selected = []; st.q = ""; input.value = ""; drawSuggestions(); drawSelected(); });
+  drawSuggestions();
+  drawSelected();
+}
+
 /* ---------------------------------------------------------------- router */
 
-const RENDERERS = { home: renderHome, skills: renderSkills, supports: renderSupports, trainees: renderTrainees, events: renderEvents };
+const RENDERERS = { home: renderHome, skills: renderSkills, supports: renderSupports, trainees: renderTrainees, events: renderEvents, recommend: renderRecommend };
 
 async function route() {
   const name = routeName();
   const token = ++renderToken;
   closeModal();
   setNav(name);
-  view.innerHTML = `<section class="loading-panel"><span class="spinner" aria-hidden="true"></span>正在加载 ${({ home: "总览", skills: "技能图鉴", supports: "支援卡图鉴", trainees: "赛马娘图鉴", events: "事件索引" })[name]}…</section>`;
+  view.innerHTML = `<section class="loading-panel"><span class="spinner" aria-hidden="true"></span>正在加载 ${({ home: "总览", skills: "技能图鉴", supports: "支援卡图鉴", trainees: "赛马娘图鉴", events: "事件索引", recommend: "配卡推荐" })[name]}…</section>`;
   try {
     await RENDERERS[name]();
     if (token !== renderToken) return;

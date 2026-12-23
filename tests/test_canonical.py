@@ -26,7 +26,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.1.0")
+        self.assertEqual(self.manifest["schema_version"], "0.2.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -72,8 +72,11 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(card["name"], "[在耀眼景色的前方]无声铃鹿")
         self.assertEqual(card["rarity_label"], "SSR")
         self.assertEqual(card["training_type_label"], "速度")
-        self.assertEqual(card["granted_skills_status"], "partial_event_facts_only")
-        self.assertEqual([(s["skill_id"], s["name"], s["in_sc_skill_table"]) for s in card["granted_skills"]], [("200022", "逆时针○", True), ("200551", "逃亡者", True)])
+        self.assertEqual(card["granted_skills_status"], "mapped_from_support_card_properties")
+        self.assertEqual([(s["skill_id"], s["name"], s["in_sc_skill_table"]) for s in card["event_skills"]], [("200022", "逆时针○", True), ("200551", "逃亡者", True)])
+        self.assertEqual(len(card["training_skills"]), 9)
+        self.assertEqual([s["name"] for s in card["training_skills"][:4]], ["领跑诀窍○", "专注力", "抢先", "疾步"])
+        self.assertEqual(len(card["granted_skills"]), 11)
         totals = {row["grade"]: {e["type"]: e["value"] for e in row["effects"]} for row in card["training_effects"]["totals_by_break"]}
         # Regular curve + unique effect added once card reaches its unique unlock level.
         self.assertEqual([totals[g][1] for g in range(5)], [25, 27, 30, 32, 35])   # 友情加成 regular
@@ -95,7 +98,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(u["special_raw"][0]["value"], 80)
         self.assertEqual(len(u["special_raw"][0]["raw"]), 13)
 
-    def test_event_facts_and_partial_support_skill_links(self):
+    def test_event_facts_and_complete_support_skill_properties(self):
         c = self.manifest["counts"]
         facts = c["event_facts_smw"]
         self.assertEqual(len(self.facts), 1527)
@@ -107,19 +110,41 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(facts["resolved_ids_in_sc_skills"], 145)
         self.assertEqual(len(facts["unresolved_names"]), 5)
         sc = c["support_cards"]
-        self.assertEqual(sc["cards_with_event_fact_records"], 132)
-        self.assertEqual(sc["cards_with_known_event_skills"], 125)
-        self.assertEqual(sc["cards_without_event_fact_records"], 230)
-        self.assertEqual(sc["cards_with_event_records_but_no_related_skill"], 7)
-        self.assertEqual(sc["distinct_skills_known_on_cards"], 122)
+        self.assertEqual(sc["cards_with_smw_skill_properties"], 362)
+        self.assertEqual(sc["cards_with_event_skills"], 346)
+        self.assertEqual(sc["cards_with_training_skills"], 334)
+        self.assertEqual(sc["cards_with_any_skills"], 353)
+        self.assertEqual(sc["cards_with_no_listed_skills"], ["10070", "10079", "10080", "10083", "10084", "10094", "10104", "30189", "30190"])
+        self.assertEqual(sc["event_skill_references"], 930)
+        self.assertEqual(sc["event_skill_distinct_ids"], 299)
+        self.assertEqual(sc["training_skill_references"], 2255)
+        self.assertEqual(sc["training_skill_distinct_ids"], 226)
+        self.assertEqual(sc["distinct_skills_known_on_cards"], 352)
+        self.assertEqual(sc["unresolved_skill_ids"], ["202992"])
+        self.assertEqual(sc["references_without_sc_definition"], 6)
+        self.assertEqual(sc["smw_cards_available_including_jp"], 572)
         f = next(x for x in self.facts if x["event_id"] == "830029001")
         self.assertEqual(f["related_skills"][0]["skill_id"], "201702")
         self.assertEqual(f["related_skills"][0]["name_cn"], "不遗余力")
         self.assertEqual(f["options"][0]["effects"][-1], "「倾其所有」的技能等级hint+2")
-        # A card with raw event definitions but no SMW fact is explicitly not filled.
+        # The card-property source fills the card that had no event-page fact.
         card = self.by_support["30146"]
-        self.assertEqual(card["granted_skills"], [])
-        self.assertEqual(card["granted_skills_status"], "no_event_fact_record")
+        self.assertEqual(card["granted_skills_status"], "mapped_from_support_card_properties")
+        self.assertEqual([s["name"] for s in card["event_skills"]], ["中山赛场○", "777", "气势如虹"])
+        self.assertEqual(len(card["training_skills"]), 12)
+        self.assertIn("不遗余力", [s["name"] for s in card["training_skills"]])
+        # One event skill ID has a Japanese wiki name but no row in the SC skill table.
+        tree = self.by_support["10008"]
+        self.assertEqual(tree["event_skills"][0]["skill_id"], "202992")
+        self.assertEqual(tree["event_skills"][0]["name"], "直线赛道○")
+        self.assertFalse(tree["event_skills"][0]["in_sc_skill_table"])
+        self.assertEqual(tree["skill_evidence"]["unresolved_skill_ids"], ["202992"])
+        # The source explicitly renders no event/training skills for this BD-bonus card.
+        none_card = self.by_support["30189"]
+        self.assertEqual(none_card["granted_skills"], [])
+        self.assertEqual(none_card["granted_skills_status"], "none_listed_by_source")
+        # Japanese card name is preserved as a locale layer.
+        self.assertTrue(self.by_support["30002"]["name_jp"].startswith("【輝く景色の"))
 
     def test_trainee_join_example_and_null_names(self):
         t = {x["id"]: x for x in self.trainees}

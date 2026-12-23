@@ -1,10 +1,9 @@
 [project]
 name = "uma-planner"
-version = "0.1.0"
+version = "0.2.0"
 description = "Umamusume (Simplified Chinese first) data pipeline and training planner"
 requires-python = ">=3.12"
 dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
-

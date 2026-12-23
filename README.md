@@ -17,9 +17,10 @@ parser.
 - [x] Fresh polite BWIKI snapshot (modules + SMW event facts + Japanese skill pages)
 - [x] Canonical Simplified Chinese dataset build (`python -m umaplanner build`)
 - [x] Dependency-free local data browser (`web/`) with skills, support cards, trainees and events
-- [ ] Complete support-card skill/hint mapping (partial event-derived links only)
+- [x] Support-card → event skills / training skills mapping from SMW card properties
+- [x] Initial transparent support-card recommender based on desired skills
 - [ ] Complete PT cost coverage and scenario skills
-- [ ] Support-card recommender
+- [ ] Further recommender quality (training value, scenarios, clearer probability semantics)
 
 ## Layout
 
@@ -55,24 +56,52 @@ generated data was rejected. `build` uses only the fresh snapshot.
 | Dataset | What works now | Honest limits |
 |---|---|---|
 | Skills | 1,289 SC-localised definitions with names, descriptions, raw effect slots, rarity/category codes | 730 have an EC PT cost; 559 stay `null`, never zero/free |
-| Support cards | 362 SC cards; rarity/type verified; training curves for Lv1–50 and totals at 0–4 limit breaks | Event-fact related skills found for 125 cards only; 237 have no known event skills; full hint pool missing |
+| Support cards | 362 SC cards; rarity/type verified; training curves for Lv1–50 and 0–4 limit breaks; **353 cards list event and/or training skills** | 9 cards list no skills in source; event-skill ID `202992` is not in the SC skill definition table; special unique-effect codes ≥100 remain raw |
 | Trainees | 278 raw records → 161 costumes with CN names shown by default; learnable skills, growth, rarity stats | 117 raw records have no CN costume name; some skill labels absent from SC table |
 | Events | 16,916 distinct raw story IDs, owners + CN names where available; 1,527 SMW facts with option-effect fragments | SMW facts are a subset and five records lack an ID; not a full event guide |
 | Scenario skills | — | missing |
 
-Event-derived card skills are explicitly labelled partial. Only facts whose
-owner token is the numeric support card ID are attributed; shared character
-events are not assigned to cards. Japanese skill labels resolve through raw
-skill-page `ID` fields (145 IDs in SC table, one outside, five names
-unresolved and preserved).
+## Support-card skills
+
+The primary source is the public SMW property pair on support-card pages:
+`事件技能id` and `所持技能id`. A single ask query returned all 572 currently
+indexed cards (362 SC + 210 not yet in the SC raw table). For the 362 SC cards:
+
+- event skills: 930 references → 299 distinct IDs (298 in SC table, `202992` preserved with its wiki name but flagged unresolved);
+- training/owned skills (`所持技能id`): 2,255 references → 226 distinct IDs, all in the SC table;
+- 346 cards list event skills, 334 list training skills, 353 list at least one of either;
+- nine cards list none: `10070, 10079, 10080, 10083, 10084, 10094, 10104, 30189, 30190`.
+
+Validation: six SC detail pages were rendered via the public API and their
+visible event-skill/training-skill chips matched the SMW property sequences
+exactly (the one unresolved ID is not rendered as a chip, as expected). Rarity
+and training type matched for all 362 SC cards. Japanese card names are kept
+as `name_jp` for the future Japanese locale.
+
+Earlier event-page aggregation by numeric owner was exploratory only and was
+replaced: it over/under-counted compared with the card's own curated
+properties. Event facts remain useful for option text, not as the card skill
+authority.
+
+## Recommender (initial)
+
+`#/recommend` in the website is a dependency-free, equal-weight skill coverage
+ranker. Pick target skills; each card is scored by how many distinct targets
+appear in its event/training lists. Ties: event-skill hits, then rarity. Each
+result explains matched skills and whether they come from event or training
+lists. It is deliberately labelled as candidate filtering, not an optimal
+deck: training stat value, skill power/probability, limit-break cost and deck
+constraints are not modelled yet.
 
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- A jsdom interaction smoke test rendered every route, searched a skill and a
-  support card, opened all four detail dialogs, switched a support card from
-  0-break to max break, and confirmed an event's option text and mapped skill.
+- A jsdom interaction smoke test rendered every route, searched skills/cards,
+  opened detail dialogs, switched a card to Lv50 at max break, verified the
+  newly mapped event+training skills (including the unresolved ID), confirmed
+  event option text, and exercised the recommender: three targets returned 24
+  candidate cards with the expected top pick and source labels.
 
 ## Data rules
 

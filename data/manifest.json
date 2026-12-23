@@ -1,7 +1,7 @@
 {
-  "schema_version": "0.1.0",
-  "generator_version": "0.1.0",
-  "generated_at_utc": "2026-12-23T19:51:06+00:00",
+  "schema_version": "0.2.0",
+  "generator_version": "0.2.0",
+  "generated_at_utc": "2026-12-23T19:57:54+00:00",
   "locale": "zh-Hans-CN",
   "primary_server": "SC",
   "snapshot_directory": "raw/bwiki/2026-12-23",
@@ -140,45 +140,31 @@
       ],
       "unknown_regular_effect_types": [],
       "cards_with_special_unique_raw": 109,
-      "cards_with_event_fact_records": 132,
-      "cards_with_known_event_skills": 125,
-      "cards_without_event_fact_records": 230,
-      "cards_with_event_records_but_no_related_skill": 7,
-      "distinct_skills_known_on_cards": 122,
-      "event_facts": {
-        "raw_smw_records": 1532,
-        "facts_with_event_id": 1527,
-        "unidentified_raw_records": 5,
-        "facts_with_options": 1510,
-        "facts_with_related_skills": 241,
-        "distinct_related_skill_names": 151,
-        "related_skill_references": 304,
-        "related_skill_references_resolved_to_id": 294,
-        "resolved_ids_in_sc_skills": 145,
-        "unresolved_names": [
-          "片頭痛",
-          "練習ベタ",
-          "練習上手○",
-          "肌あれ",
-          "逃げ直線◯"
-        ],
-        "unidentified_page_titles": [
-          "大和赤骥/楽しめ!一番!",
-          "大和赤骥/楽しめ！1番",
-          "目白多伯/喜んでくれるかな…",
-          "荒漠英雄/読書少女と魔法少女？",
-          "西野花/ありがとうを言いたくて……！"
-        ],
-        "jp_skill_page_mapping": {
-          "pages_parsed": 146,
-          "files": [
-            "skill_pages_raw_batch0.json",
-            "skill_pages_raw_batch1.json",
-            "skill_pages_raw_batch2.json",
-            "skill_pages_raw_batch3.json"
-          ]
-        }
-      }
+      "cards_with_smw_skill_properties": 362,
+      "cards_with_event_skills": 346,
+      "cards_with_training_skills": 334,
+      "cards_with_any_skills": 353,
+      "cards_with_no_listed_skills": [
+        "10070",
+        "10079",
+        "10080",
+        "10083",
+        "10084",
+        "10094",
+        "10104",
+        "30189",
+        "30190"
+      ],
+      "event_skill_references": 930,
+      "event_skill_distinct_ids": 299,
+      "training_skill_references": 2255,
+      "training_skill_distinct_ids": 226,
+      "distinct_skills_known_on_cards": 352,
+      "unresolved_skill_ids": [
+        "202992"
+      ],
+      "references_without_sc_definition": 6,
+      "smw_cards_available_including_jp": 572
     },
     "events": {
       "events": 16916,
@@ -237,7 +223,7 @@
   "data_status": {
     "skills": "SC-localised skill definitions and EC PT table joined by ID; missing costs stay null.",
     "support_training_effects": "Computed from CN raw curves using BWIKI helper interpolation; code labels from raw helper module. Special unique-effect codes >=100 preserved raw but not decoded.",
-    "support_granted_skills": "PARTIAL. Event-related skills are derived only from public SMW event facts where a numeric owner token equals the support card ID and the event lists related skills. Not every card/event is covered; shared character events are not assigned to cards. Raw support-card skill-set references remain unresolved.",
+    "support_granted_skills": "Mapped from BWIKI SMW support-card page properties 事件技能id (event skills) and 所持技能id (training skills), verified against visible skill chips on six rendered SC pages and against rarity/type for all 362 CN cards. One referenced event skill ID (202992) is not in the SC skill definition table and is preserved as unresolved. Nine cards list no skills in the source.",
     "trainee_skill_sets": "skill_set gives the single featured/unique reference per rarity row; learnable_skills comes from available_skill_set. Meaning of each field should be documented in UI.",
     "events": "Raw module index: story IDs, owner relations, CN names. Public SMW facts (separate event_facts.json) add option effect fragments for a subset of events.",
     "release_status": "Rows present in raw modules are not proof of live-server release. has_cn_costume_name / CN names are catalogue hints only.",
