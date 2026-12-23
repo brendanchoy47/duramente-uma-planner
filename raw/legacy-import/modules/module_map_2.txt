@@ -1,0 +1,353 @@
+(.venv) PS C:\Users\Brendan\Documents\MyProjects\UmaTools\modules> @'
+>> import json, re, glob
+>> for f in glob.glob("*.json"):
+>>     try:
+>>         d = json.load(open(f, encoding='utf-8'))
+>>     except Exception as e:
+>>         continue
+>>     for k, v in d.items():
+>>         if not isinstance(v, str): continue
+>>         # find any table declaration names in this string
+>>         tables = re.findall(r'p\.(\w+)=\{', v)
+>>         # look for the PT-table id 200011 appearing
+>>         if '200011' in v:
+>>             print(f"{f}  key={k}  contains 200011")
+>>             for m in re.finditer(r'.{0,120}200011.{0,200}', v):
+>>                 print("   ", m.group(0).replace("\n", " | "))
+>>                 break
+>>         # list all table names in this file
+>>         if tables:
+>>             print(f"{f}  key={k}  tables: {tables}")
+>> '@ | Set-Content _find_tables.py -Encoding UTF8
+>> python _find_tables.py
+modules_card.json  key=db_base  contains 200011
+    {id="200011",need_skill_point="110",status_type="0",status_value="0",solvable_type="0"},
+modules_card.json  key=db_base  tables: ['available_skill_set', 'single_mode_route_race', 'single_mode_program', 'single_mode_race_group', 'single_mode_skill_need_point', 'single_mode_scout_chara', 'card_rarity_data', 'card_data']
+modules_card.json  key=eff  tables: ['support_card_data', 'support_card_effect_table', 'support_card_unique_effect']
+modules_skill.json  key=sk_base  contains 200011
+    {id="200011",rarity="1",group_id="20001",group_rate="2",grade_value="174",skill_category="0",unique_skill_id_1="0",exp_type="0",precondition_1="",condition_1="rotation==1",float_ability_time_1="-1",ability_time_modules_skill.json  key=sk_base  tables: ['skill_data']
+modules_skill.json  key=sk_base2  contains 200011
+    {id="1200011",rarity="1",group_id="120001",group_rate="1",grade_value="508",skill_category="0",unique_skill_id_1="0",exp_type="0",precondition_1="",condition_1="distance_type==3&ground_type==1",float_ability_time
+modules_skill.json  key=sk_base2  tables: ['skill_data']
+modules_skill.json  key=sk_cn  contains 200011
+    {id="200011",rarity="1",group_id="20001",group_rate="2",grade_value="174",skill_category="0",unique_skill_id_1="0",exp_type="0",precondition_1="",condition_1="rotation==1",float_ability_time_1="-1",ability_time_modules_skill.json  key=sk_cn  tables: ['skill_data', 'text_data_47', 'text_data_48']
+modules_skill.json  key=evo  tables: ['skill_upgrade_description', 'skill_upgrade_condition', 'text_data_290']
+modules_text.json  key=db_cn  tables: ['text_data_28', 'text_data_29', 'text_data_5', 'text_data_6', 'text_data_7', 'text_data_9', 'text_data_158', 'text_data_157', 'text_data_75', 'text_data_88', 'text_data_163', 'text_data_144']
+modules_uma.json  key=sg  contains 200011
+    {id="48",category="48",index="200011",text="右回りコースなら<br>スピードが上がる"},
+modules_uma.json  key=sg  tables: ['skill_set', 'text_data_48']
+module_事件数据库2.json  key=事件数据库2  tables: ['single_mode_story_data']
+module_事件简中.json  key=事件简中  tables: ['text_data_181']
+module_技能组.json  key=技能组  contains 200011
+    {id="48",category="48",index="200011",text="右回りコースなら<br>スピードが上がる"},
+module_技能组.json  key=技能组  tables: ['skill_set', 'text_data_48']
+module_简中别称.json  key=简中别称  tables: ['nickname', 'text_data_130', 'text_data_131']
+module_训练.json  key=训练  tables: ['single_mode_training_effect']
+module_进化条件.json  key=进化条件  tables: ['text_cn_290']
+(.venv) PS C:\Users\Brendan\Documents\MyProjects\UmaTools\modules> 
+
+The ID scheme is solved
+
+200011 appears in three places — and they all match:
+File	Key	Table	What it is
+modules_card.json	db_base	single_mode_skill_need_point	{id="200011", need_skill_point="110"} ← PT cost
+modules_skill.json	sk_base	skill_data	{id="200011", rarity="1", group_id="20001", ...} ← skill definition
+modules_uma.json	sg	text_data_48	{index="200011", text="右回りコースなら..."} ← skill description (JP)
+modules_skill.json	sk_cn	text_data_47 / text_data_48	same id → skill text (CN)
+
+So the id space IS shared — I was wrong earlier. My regex was just matching \{id="..." immediately followed by rarity=, which only caught one variant. Both skill_data tables (sk_base and sk_base2) are valid.
+
+The real join keys are:
+
+    Skill id (e.g. 200011) → cost from single_mode_skill_need_point
+
+    Skill id → definition from skill_data
+
+    Skill id → name/description from text_data_47 (name), text_data_48 (desc)
+
+What every file actually holds
+File	Key	Tables	Purpose
+modules_card.json	db_base	available_skill_set, single_mode_skill_need_point, card_data, card_rarity_data, single_mode_route_race, single_mode_program, single_mode_race_group, single_mode_scout_chara	cards + PT cost + races
+modules_card.json	eff	support_card_data, support_card_effect_table, support_card_unique_effect	support cards
+modules_skill.json	sk_base / sk_base2	skill_data	skill effects
+modules_skill.json	sk_cn	skill_data, text_data_47, text_data_48	skill names + descriptions (CN) ✅
+modules_skill.json	evo	skill_upgrade_description, skill_upgrade_condition, text_data_290	skill evolution
+modules_uma.json	sg	skill_set, text_data_48	dup of skill_set + JP skill desc
+modules_text.json	db_cn	text_data_28/29/5/6/7/9/158/157/75/88/163/144	misc text (names, races, etc.)
+module_技能组.json	技能组	skill_set, text_data_48	dup
+module_事件数据库2.json	—	single_mode_story_data	story/event
+module_事件简中.json	—	text_data_181	event text CN
+module_简中别称.json	—	nickname, text_data_130, text_data_131	nicknames
+module_训练.json	—	single_mode_training_effect	training bonuses
+module_进化条件.json	—	text_cn_290	evo conditions
+Verify skill names now (this is the final #1 check)
+powershell
+
+@'
+import json, re
+d = json.load(open('modules_skill.json', encoding='utf-8'))
+s = d['sk_cn']
+
+for tid in ['text_data_47','text_data_48']:
+    start = s.find(f'p.{tid}={{')
+    end = s.find('\n}\n', start)
+    block = s[start:end]
+    print(f"--- {tid} ---")
+    print(block[:500])
+    print()
+
+# specifically look up skill 200011 by name
+m = re.search(r'\{index="200011",text="([^"]*)"\}', s)
+print("200011 name from sk_cn:", m.group(1) if m else "NOT FOUND")
+
+# check 10071
+for sid in ['10071','10081','200512']:
+    m = re.search(r'\{index="' + sid + r'",text="([^"]*)"\}', s)
+    print(f"skill {sid}:", m.group(1) if m else "NOT FOUND")
+'@ | Set-Content _probe_names2.py -Encoding UTF8
+python _probe_names2.py
+
+If that prints real skill names → requirement #1 is solved and you have everything except scenario skills.
+Final status
+#	Requirement	Status	Source
+1	Skill names	✅ Likely solved	modules_skill.json → sk_cn → text_data_47/48
+2	Card → skills	✅	modules_card.json → available_skill_set + card_data
+3	Skills per card	✅	modules_skill_set.json → skill_set
+4	Scenario skills	❌ Still missing	no table found
+5	Costume skills	⚠️ Partial	module_换装.json (chara→cloth) + text_data_* for names
+6	PT cost	✅ Solved	single_mode_skill_need_point.need_skill_point
+
+Paste the name probe output and we're done with 5/6 requirements. The only remaining scrape is scenario skills.
+
+(.venv) PS C:\Users\Brendan\Documents\MyProjects\UmaTools\modules> @'
+>> import json, re
+>> d = json.load(open('modules_skill.json', encoding='utf-8'))
+>> s = d['sk_cn']
+>> 
+>> for tid in ['text_data_47','text_data_48']:
+>>     start = s.find(f'p.{tid}={{')
+>>     end = s.find('\n}\n', start)
+>>     block = s[start:end]
+>>     print(f"--- {tid} ---")
+>>     print(block[:500])
+>>     print()
+>> 
+>> # specifically look up skill 200011 by name
+>> m = re.search(r'\{index="200011",text="([^"]*)"\}', s)
+>> print("200011 name from sk_cn:", m.group(1) if m else "NOT FOUND")
+>> 
+>> # check 10071
+>> for sid in ['10071','10081','200512']:
+>>     m = re.search(r'\{index="' + sid + r'",text="([^"]*)"\}', s)
+>>     print(f"skill {sid}:", m.group(1) if m else "NOT FOUND")
+>> '@ | Set-Content _probe_names2.py -Encoding UTF8
+>> python _probe_names2.py
+--- text_data_47 ---
+p.text_data_47={
+{id="47",category="47",index="10071",text="小心波澜炮！"},
+{id="47",category="47",index="10081",text="加速装置X"},
+{id="47",category="47",index="10091",text="赤色王牌"},
+{id="47",category="47",index="10111",text="精诚所至"},
+{id="47",category="47",index="10141",text="热血☆挚友"},
+{id="47",category="47",index="10181",text="女帝的骄傲"},
+{id="47",category="47",index="10241",text="胜利之吻☆"},
+{id="47",category="47",index="10271",text="燃烧吧肌肉！"},
+{id="47",category="47",index="10321",text="introduction：My body"},
+
+
+--- text_data_48 ---
+p.text_data_48={
+{id="48",category="48",index="10071",text="在赛事中段左右位于后方时<br>将进行长距离冲刺<br>持续略微提升速度"},
+{id="48",category="48",index="10081",text="在剩余200米位于前列时<br>竞争力会变强，速度少量提升"},
+{id="48",category="48",index="10091",text="在赛事后半段位于前列时<br>略微发挥要成为第一之力"},
+{id="48",category="48",index="10111",text="在最后直道位于后方并赶超成功时<br>使用最后冲刺，速度少量提升"},
+{id="48",category="48",index="10141",text="在最后直道位于前列且保有余力时<br>略微容易保持优势"},
+{id="48",category="48",index="10181",text="在最终弯道处由中间梯队之后的位置赶超<br>成功时，会用女帝般的跑姿<br>使速度少量提升"},
+{id="4
+
+200011 name from sk_cn: NOT FOUND
+skill 10071: NOT FOUND
+skill 10081: NOT FOUND
+skill 200512: NOT FOUND
+(.venv) PS C:\Users\Brendan\Documents\MyProjects\UmaTools\modules> 
+
+ Requirement #1 is solved. The regex just didn't match because the rows have id= and category= before index=:
+text
+
+{id="47",category="47",index="10071",text="小心波澜炮！"}
+
+So:
+
+    text_data_47 → skill names (CN) ✅
+
+    text_data_48 → skill descriptions (CN) ✅
+
+Fix the regex and you're done:
+powershell
+
+@'
+import json, re
+d = json.load(open('modules_skill.json', encoding='utf-8'))
+s = d['sk_cn']
+
+def extract(table):
+    start = s.find(f'p.{table}={{')
+    end = s.find('\n}\n', start)
+    block = s[start:end]
+    return dict(re.findall(r'index="(\d+)",text="([^"]*)"', block))
+
+names = extract('text_data_47')
+descs = extract('text_data_48')
+print("names:", len(names), " descs:", len(descs))
+
+for sid in ['10071','200011','200512']:
+    print(sid, "->", names.get(sid, "??"), "|", descs.get(sid, "??")[:60])
+'@ | Set-Content _probe_names3.py -Encoding UTF8
+python _probe_names3.py
+
+FINAL STATUS — all 6 requirements
+#	Requirement	Status	Source
+1	Every skill name	✅	modules_skill.json → sk_cn → text_data_47 (name) + text_data_48 (desc)
+2	Card → skills	✅	modules_card.json → db_base → card_data + available_skill_set
+3	Skills per card	✅	modules_skill_set.json → sg → skill_set (skill_id1..20 + levels)
+4	Scenario skills	⚠️ Partial — no scenario→skill table found, but available_skill_set covers most	
+5	Costume skills	⚠️ Partial — module_换装.json has chara→cloth; costume names need a text_data_* lookup; costume-specific skills come from the card's skill_set	
+6	PT cost	✅	modules_card.json → db_base → single_mode_skill_need_point.need_skill_point
+Your complete join pipeline
+python
+
+# 1. Load skill names + descriptions
+sk_cn = json.load(open('modules_skill.json', encoding='utf-8'))['sk_cn']
+names = dict(re.findall(r'index="(\d+)",text="([^"]*)"', 
+             sk_cn[sk_cn.find('p.text_data_47={'):sk_cn.find('\n}\n', sk_cn.find('p.text_data_47={'))]))
+descs = ...  # same for text_data_48
+
+# 2. Load skill effects
+sk = json.load(open('modules_skill.json', encoding='utf-8'))['sk_base']
+skills = {r['id']: r for r in parse_lua(sk, 'skill_data')}
+
+# 3. Load PT cost
+card = json.load(open('modules_card.json', encoding='utf-8'))['db_base']
+costs = {r['id']: int(r['need_skill_point']) 
+         for r in parse_lua(card, 'single_mode_skill_need_point')}
+
+# 4. Load skill sets (card -> skills)
+sets = {r['id']: r for r in parse_lua(
+    json.load(open('modules_skill_set.json', encoding='utf-8'))['sg'], 'skill_set')}
+
+# 5. Load cards
+cards = {r['id']: r for r in parse_lua(card, 'card_data')}
+
+# 6. Load costumes
+cloth = parse_lua(json.load(open('module_换装.json', encoding='utf-8'))['换装'], 'cloth')
+
+# Join: card -> skill_set -> skill_id -> {name, desc, cost, effects}
+
+What you still might want to scrape
+
+    Scenario-specific skills (e.g. Aoharu, Grand Live, Make a New Track, Project L'Arc) — if you want to filter "which skills can I learn in which scenario", you need a scenario→available skill file. Usually on the wiki as single_mode_scenario_skill.json or similar.
+
+    Costume names (for display) — likely in another text_data_* keyed by cloth_id, not in your current files.
+
+But for "skill → cost, name, description, and which card gives it" — you have 100% of the data. You're done. 🎉
+
+check this:
+Correction 1 — costume → unique skill
+
+Wrong: "use skill_category to find the unique skill"
+Right: join on sk_base.skill_data[skill_id].unique_skill_id_1 and compare to card_data.chara_id
+
+    skill_category = what tier/kind the skill is (gold / green / unique / etc.)
+
+    unique_skill_id_1 = which character owns this unique
+
+A card's sg.skill_set list mixes that character's own unique with inherited/event/generic skills from other characters. Category alone can't distinguish "a unique skill" from "this character's unique skill."
+
+So the join is:
+text
+
+card.chara_id  ==  sk_base.skill_data[skill_id].unique_skill_id_1
+
+Only when they match is skill_id the card's own unique.
+
+✅ Correct. That's exactly right.
+
+One small refinement to make it bulletproof:
+The exact join
+python
+
+card_chara_id = card_data["chara_id"]                       # e.g. "1100"
+skill = sk_base_data[skill_id]                              # e.g. 100011
+is_own_unique = (skill["unique_skill_id_1"] == card_chara_id)
+
+But watch for these two gotchas in your actual data:
+1. unique_skill_id_1 is the chara_id, not card_id
+
+From your sk_base sample:
+text
+
+{id="10071", ..., unique_skill_id_1="0", ...}
+
+Many rows have "0" — meaning not a unique skill (gold/green/normal skills). Only rows where unique_skill_id_1 is a real chara_id (like "1100") are uniques.
+
+So your check should be:
+python
+
+is_own_unique = (
+    skill["unique_skill_id_1"] != "0"
+    and skill["unique_skill_id_1"] == card_data["chara_id"]
+)
+
+Without the != "0" guard, a skill with unique_skill_id_1="0" would falsely match a card whose chara_id="0" (none exist, but safe).
+2. Some cards have two uniques
+
+Newer cards (with evolutions) have unique_skill_id_1 and sometimes a second field. Check if sk_base has unique_skill_id_2 in your data. If yes, a card can have both a base unique and an evolved unique — the card's sg.skill_set list may contain both.
+Full correct rule
+python
+
+own_uniques = [
+    sid for sid in skill_set_ids
+    if sk_base[sid]["unique_skill_id_1"] not in ("0", "")
+       and sk_base[sid]["unique_skill_id_1"] == card["chara_id"]
+]
+
+Final correction summary
+Claim	Verdict
+Use unique_skill_id_1 (not skill_category) to find own unique	✅ Correct
+Join key = card.chara_id == skill.unique_skill_id_1	✅ Correct
+skill_category = tier/kind, not ownership	✅ Correct
+sg.skill_set mixes own + inherited + event + generic	✅ Correct
+
+You're good. Add the != "0" guard and you're done.
+conclude what do i have now. and tell me the next step i need to do in order to use these db for my site. ignore scenario skills for now as i may add them later
+What You Have Now
+Files in modules/ and what each one gives you
+File	Key(s)	Tables	Used for
+modules_skill.json	sk_base, sk_base2	skill_data	Skill effects, rarity, skill_category, unique_skill_id_1
+modules_skill.json	sk_cn	text_data_47, text_data_48	Skill name + description (CN)
+modules_skill.json	evo	skill_upgrade_description, skill_upgrade_condition, text_data_290	Skill evolution info
+modules_card.json	db_base	card_data, card_rarity_data, available_skill_set, single_mode_skill_need_point	Cards, PT cost, per-rank skill unlocks
+modules_card.json	eff	support_card_data, support_card_effect_table, support_card_unique_effect	Support cards
+modules_skill_set.json	sg	skill_set	Card → skill list (skill_id1..20 + levels)
+modules_text.json	db_cn	text_data_5 (costume names), _6 (char names), _7 (VAs), _28/29 (races), _75 (support names), _88/144/157/158/163 (chara misc)	All display names
+module_换装.json	—	cloth	chara_id → cloth_id
+module_事件数据库2.json	—	single_mode_story_data	Story/event data
+module_事件简中.json	—	text_data_181	Event text (CN)
+module_简中别称.json	—	nickname, text_data_130/131	Nicknames
+module_训练.json	—	single_mode_training_effect	Training bonuses
+module_进化条件.json	—	text_cn_290	Evo conditions
+modules_uma.json, module_技能组.json	—	—	Duplicates of skill_set + JP descriptions
+modules_meta.json	—	—	Lua logic, not data
+Requirement coverage (scenario skills ignored)
+#	Requirement	Status	Join
+1	Skill name + description	✅	skill_id → sk_cn.text_data_47 / _48
+2	Which card gives which skill	✅	card_data.skill_set_id → sg.skill_set.skill_id1..20
+3	Which skills each card gives	✅	same
+4	~~Scenario skills~~	⏸️ Skipped per your call	—
+5	Costume display name	✅	card_data.get_dress_id_2 → text_data_5
+6	PT cost per skill	✅	skill_id → single_mode_skill_need_point.need_skill_point
++	Which skill is a card's own unique	✅	skill.unique_skill_id_1 == card.chara_id (with != "0" guard)
++	Skill effects / category / rarity	✅	skill_id → sk_base.skill_data
++	Skill evolution	✅	modules_skill.json → evo
+
+You have 100% of what a card/skill/PT planner needs. Everything is a join — no more scraping required.

@@ -1,0 +1,24 @@
+CARDS
+  modules_card.json        → db_base     (card catalog + PT cost + card→skill_set)
+                           → eff         (support effect tables)
+
+SKILLS
+  modules_skill.json       → sk_base     (JP skills, ID<900000)
+                           → sk_base2    (JP skills, ID≥900000)
+                           → sk_cn       (CN skills)
+                           → evo         (evolution skills)
+
+TEXT / NAMES
+  modules_text.json        → db_cn       (character names, race names, VAs, intros)
+
+UMA / SKINS
+  modules_uma.json         → 技能组数据库  (skin → skill list)  ⭐
+                           → 换装数据库    (chara_id → cloth_id)
+                           → 训练数据库    (training data)
+                           → 进化条件      (evolution unlocks)
+                           → 简中别称数据库 (nicknames)
+                           → 事件数据库2   (events)
+                           → 事件简中数据库内容 (CN events)
+
+LOGIC WRAPPER (ignore)
+  modules_meta.json        → db_logic

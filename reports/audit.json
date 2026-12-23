@@ -1,0 +1,961 @@
+{
+  "generated_at_utc": "2026-12-23T10:26:40+00:00",
+  "raw_dir": "C:\\Users\\Brendan\\Documents\\deepseek-harness\\default-workspace\\uma-planner\\raw\\legacy-import\\modules",
+  "raw_files": {
+    "module_cn_skill_info.json": "d49f9926db1187a9bce609faf38afa1998dbd44a4b31383802b5a24675e8cbc9",
+    "module_事件数据库2.json": "59d5180fd7222b43d2d2468683c9fecd373620029503fe7cf021201760c4d044",
+    "module_事件简中.json": "b01312ec71680f1fd7fa9cccfd17a1dbc9b8c72f5a662275f34232990d74ae8e",
+    "module_技能组.json": "a26d4825e8127ff9ab91dec08a69399a8854c56e3a55f91efd1ae0b5df3ee417",
+    "module_换装.json": "e6ecfa3f9f384bc8eb4c35c37cbf190495394361b91cd7581bae609bf4a1a730",
+    "module_简中别称.json": "86ebf352c190a08588086741f11843d2d8ae0f703a2edb986cb202f06e2c29ab",
+    "module_训练.json": "50bbb0c9b2e1298170b4e0b887818f2c1b3047d0cd2519d13476e99921f0891f",
+    "module_进化条件.json": "a2da041b4e76c22730825d088c9b263c98aa65681e8cdebf5415e2ae7ddb3425",
+    "modules_card.json": "ff2594a95b36e565290368d66d927d53c94d76d1b42eb3a254543df14396681f",
+    "modules_card_images.json": "e625778cbd7d8f573c7c902b4a0f485adb3ef017d45dfd5e1550543f7ebabe4c",
+    "modules_skill_set.json": "0dc10661ed7b59de9288965f434c39a4bb2b21a669b9837aced41e7b7f744e2c",
+    "modules_text.json": "baef7ee15e059b78ef26eb2703c90df490a8e3b4a0b54f185ae1b8ae659c653b",
+    "modules_uma.json": "559a7262d1aacffb112bd4a66d78a3027468738c07f4241db74709695d41063a",
+    "modules_uma_images.json": "7b44f1420ce3c05770b82353b94187891e002eebab60eb954431b3abd3c93d03"
+  },
+  "inventory": [
+    {
+      "filename": "module_cn_skill_info.json",
+      "key": "sk_base",
+      "sha256": "d49f9926db1187a9bce609faf38afa1998dbd44a4b31383802b5a24675e8cbc9",
+      "tables": {
+        "skill_data": {
+          "rows": 1268,
+          "fields": 49
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_cn_skill_info.json",
+      "key": "sk_base2",
+      "sha256": "d49f9926db1187a9bce609faf38afa1998dbd44a4b31383802b5a24675e8cbc9",
+      "tables": {
+        "skill_data": {
+          "rows": 926,
+          "fields": 49
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_cn_skill_info.json",
+      "key": "sk_cn",
+      "sha256": "d49f9926db1187a9bce609faf38afa1998dbd44a4b31383802b5a24675e8cbc9",
+      "tables": {
+        "skill_data": {
+          "rows": 1289,
+          "fields": 49
+        },
+        "text_data_47": {
+          "rows": 1289,
+          "fields": 4
+        },
+        "text_data_48": {
+          "rows": 1289,
+          "fields": 4
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_cn_skill_info.json",
+      "key": "evo",
+      "sha256": "d49f9926db1187a9bce609faf38afa1998dbd44a4b31383802b5a24675e8cbc9",
+      "tables": {
+        "skill_upgrade_description": {
+          "rows": 338,
+          "fields": 5
+        },
+        "skill_upgrade_condition": {
+          "rows": 998,
+          "fields": 7
+        },
+        "text_data_290": {
+          "rows": 998,
+          "fields": 4
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_事件数据库2.json",
+      "key": "事件数据库2",
+      "sha256": "59d5180fd7222b43d2d2468683c9fecd373620029503fe7cf021201760c4d044",
+      "tables": {
+        "single_mode_story_data": {
+          "rows": 6257,
+          "fields": 6
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_事件简中.json",
+      "key": "事件简中",
+      "sha256": "b01312ec71680f1fd7fa9cccfd17a1dbc9b8c72f5a662275f34232990d74ae8e",
+      "tables": {
+        "text_data_181": {
+          "rows": 14247,
+          "fields": 2
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_技能组.json",
+      "key": "技能组",
+      "sha256": "a26d4825e8127ff9ab91dec08a69399a8854c56e3a55f91efd1ae0b5df3ee417",
+      "tables": {
+        "skill_set": {
+          "rows": 841,
+          "fields": 41
+        },
+        "text_data_48": {
+          "rows": 2194,
+          "fields": 4
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_换装.json",
+      "key": "换装",
+      "sha256": "e6ecfa3f9f384bc8eb4c35c37cbf190495394361b91cd7581bae609bf4a1a730",
+      "tables": {
+        "cloth": {
+          "rows": 127,
+          "fields": 2
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_简中别称.json",
+      "key": "简中别称",
+      "sha256": "86ebf352c190a08588086741f11843d2d8ae0f703a2edb986cb202f06e2c29ab",
+      "tables": {
+        "nickname": {
+          "rows": 300,
+          "fields": 11
+        },
+        "text_data_130": {
+          "rows": 300,
+          "fields": 4
+        },
+        "text_data_131": {
+          "rows": 300,
+          "fields": 4
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_训练.json",
+      "key": "训练",
+      "sha256": "50bbb0c9b2e1298170b4e0b887818f2c1b3047d0cd2519d13476e99921f0891f",
+      "tables": {
+        "single_mode_training_effect": {
+          "rows": 830,
+          "fields": 7
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "module_进化条件.json",
+      "key": "进化条件",
+      "sha256": "a2da041b4e76c22730825d088c9b263c98aa65681e8cdebf5415e2ae7ddb3425",
+      "tables": {
+        "text_cn_290": {
+          "rows": 881,
+          "fields": 2
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "modules_card.json",
+      "key": "db_base",
+      "sha256": "ff2594a95b36e565290368d66d927d53c94d76d1b42eb3a254543df14396681f",
+      "tables": {
+        "available_skill_set": {
+          "rows": 1902,
+          "fields": 4
+        },
+        "single_mode_route_race": {
+          "rows": 1844,
+          "fields": 16
+        },
+        "single_mode_program": {
+          "rows": 1118,
+          "fields": 17
+        },
+        "single_mode_race_group": {
+          "rows": 1112,
+          "fields": 3
+        },
+        "single_mode_skill_need_point": {
+          "rows": 1179,
+          "fields": 5
+        },
+        "single_mode_scout_chara": {
+          "rows": 535,
+          "fields": 26
+        },
+        "card_rarity_data": {
+          "rows": 841,
+          "fields": 27
+        },
+        "card_data": {
+          "rows": 272,
+          "fields": 14
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "modules_card.json",
+      "key": "eff",
+      "sha256": "ff2594a95b36e565290368d66d927d53c94d76d1b42eb3a254543df14396681f",
+      "tables": {
+        "support_card_data": {
+          "rows": 362,
+          "fields": 17
+        },
+        "support_card_effect_table": {
+          "rows": 3120,
+          "fields": 13
+        },
+        "support_card_unique_effect": {
+          "rows": 258,
+          "fields": 15
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "modules_skill_set.json",
+      "key": "sg",
+      "sha256": "0dc10661ed7b59de9288965f434c39a4bb2b21a669b9837aced41e7b7f744e2c",
+      "tables": {},
+      "error": "unescaped newline in quoted string at line 848, column 43: ...???\"},\\n{id=\"48\",category=\"48\",index=\"10091\",text=\"?研?孵????扼?????艾?憡?br>?具撌柴?1?澈隞亙????芣???br>餈賬???????券..."
+    },
+    {
+      "filename": "modules_text.json",
+      "key": "db_cn",
+      "sha256": "baef7ee15e059b78ef26eb2703c90df490a8e3b4a0b54f185ae1b8ae659c653b",
+      "tables": {
+        "text_data_28": {
+          "rows": 2161,
+          "fields": 2
+        },
+        "text_data_29": {
+          "rows": 2156,
+          "fields": 2
+        },
+        "text_data_5": {
+          "rows": 161,
+          "fields": 2
+        },
+        "text_data_6": {
+          "rows": 126,
+          "fields": 2
+        },
+        "text_data_7": {
+          "rows": 126,
+          "fields": 2
+        },
+        "text_data_9": {
+          "rows": 93,
+          "fields": 2
+        },
+        "text_data_158": {
+          "rows": 93,
+          "fields": 2
+        },
+        "text_data_157": {
+          "rows": 109,
+          "fields": 2
+        },
+        "text_data_75": {
+          "rows": 362,
+          "fields": 2
+        },
+        "text_data_88": {
+          "rows": 362,
+          "fields": 2
+        },
+        "text_data_163": {
+          "rows": 111,
+          "fields": 2
+        },
+        "text_data_144": {
+          "rows": 112,
+          "fields": 2
+        }
+      },
+      "error": null
+    },
+    {
+      "filename": "modules_uma.json",
+      "key": "sg",
+      "sha256": "559a7262d1aacffb112bd4a66d78a3027468738c07f4241db74709695d41063a",
+      "tables": {
+        "skill_set": {
+          "rows": 841,
+          "fields": 41
+        },
+        "text_data_48": {
+          "rows": 2194,
+          "fields": 4
+        }
+      },
+      "error": null
+    }
+  ],
+  "skills": {
+    "counts": {
+      "sk_base": 1268,
+      "sk_base2": 926,
+      "sk_cn": 1289,
+      "union": 2194
+    },
+    "cn_subset_of_union": true,
+    "base_in_cn": 772,
+    "base2_in_cn": 517,
+    "cn_names": 1289,
+    "cn_descriptions": 1289,
+    "names_keys_equal_cn_skill_ids": true,
+    "descriptions_keys_equal_cn_skill_ids": true,
+    "names_covering_union": 1289,
+    "names_covering_base": 772,
+    "union_without_cn_name": 905,
+    "base_without_cn_name": 496,
+    "empty_names_in_cn": 0,
+    "cn_rows_matching_base_on_common_ids": 719,
+    "common_ids_with_base": 772,
+    "common_ids_with_differences": 53,
+    "common_diff_fields": {
+      "condition_1": 51,
+      "condition_2": 6,
+      "float_ability_time_2": 6,
+      "float_cooldown_time_2": 4,
+      "float_ability_value_2_1": 4,
+      "float_ability_value_1_2": 4,
+      "ability_type_1_2": 4,
+      "target_type_2_1": 4,
+      "ability_type_2_1": 4,
+      "target_type_1_2": 3,
+      "skill_category": 3,
+      "ability_type_1_1": 2,
+      "float_ability_value_1_1": 2,
+      "float_ability_time_1": 2,
+      "icon_id": 1,
+      "precondition_1": 1,
+      "precondition_2": 1,
+      "float_ability_value_2_2": 1,
+      "ability_type_2_2": 1,
+      "target_type_2_2": 1
+    },
+    "cn_rarity_category": [
+      {
+        "rarity": "1",
+        "category": "0",
+        "count": 150
+      },
+      {
+        "rarity": "1",
+        "category": "1",
+        "count": 29
+      },
+      {
+        "rarity": "1",
+        "category": "101",
+        "count": 6
+      },
+      {
+        "rarity": "1",
+        "category": "2",
+        "count": 72
+      },
+      {
+        "rarity": "1",
+        "category": "3",
+        "count": 65
+      },
+      {
+        "rarity": "1",
+        "category": "4",
+        "count": 83
+      },
+      {
+        "rarity": "1",
+        "category": "5",
+        "count": 159
+      },
+      {
+        "rarity": "2",
+        "category": "0",
+        "count": 18
+      },
+      {
+        "rarity": "2",
+        "category": "1",
+        "count": 19
+      },
+      {
+        "rarity": "2",
+        "category": "2",
+        "count": 60
+      },
+      {
+        "rarity": "2",
+        "category": "3",
+        "count": 53
+      },
+      {
+        "rarity": "2",
+        "category": "4",
+        "count": 48
+      },
+      {
+        "rarity": "3",
+        "category": "5",
+        "count": 20
+      },
+      {
+        "rarity": "4",
+        "category": "5",
+        "count": 20
+      },
+      {
+        "rarity": "5",
+        "category": "5",
+        "count": 142
+      },
+      {
+        "rarity": "6",
+        "category": "0",
+        "count": 14
+      },
+      {
+        "rarity": "6",
+        "category": "1",
+        "count": 31
+      },
+      {
+        "rarity": "6",
+        "category": "2",
+        "count": 117
+      },
+      {
+        "rarity": "6",
+        "category": "3",
+        "count": 116
+      },
+      {
+        "rarity": "6",
+        "category": "4",
+        "count": 67
+      }
+    ],
+    "nonzero_unique_skill_id_1": {
+      "sk_base": 0,
+      "sk_base2": 273,
+      "sk_cn": 159
+    },
+    "unique_id_points_to_self": 0,
+    "unique_id_nonzero_examples": [
+      {
+        "id": "900011",
+        "unique_skill_id_1": "100011",
+        "category": "5"
+      },
+      {
+        "id": "900021",
+        "unique_skill_id_1": "100021",
+        "category": "5"
+      },
+      {
+        "id": "900031",
+        "unique_skill_id_1": "100031",
+        "category": "5"
+      },
+      {
+        "id": "900041",
+        "unique_skill_id_1": "100041",
+        "category": "5"
+      },
+      {
+        "id": "900051",
+        "unique_skill_id_1": "100051",
+        "category": "5"
+      }
+    ]
+  },
+  "pt_cost": {
+    "rows": 1179,
+    "unique_ids": 1179,
+    "coverage": {
+      "base": {
+        "with_cost": 909,
+        "total": 1268,
+        "missing": 359
+      },
+      "base2": {
+        "with_cost": 270,
+        "total": 926,
+        "missing": 656
+      },
+      "cn": {
+        "with_cost": 730,
+        "total": 1289,
+        "missing": 559
+      },
+      "union": {
+        "with_cost": 1179,
+        "total": 2194,
+        "missing": 1015
+      }
+    },
+    "cost_ids_outside_skill_union": 0,
+    "min": 0,
+    "max": 360,
+    "zero_count": 9,
+    "negative_count": 0,
+    "status_types": {
+      "0": 1179
+    },
+    "solvable_types": {
+      "0": 1170,
+      "1": 9
+    },
+    "cn_by_code": {
+      "has_cost": [
+        {
+          "rarity": "1",
+          "category": "0",
+          "count": 134
+        },
+        {
+          "rarity": "1",
+          "category": "1",
+          "count": 27
+        },
+        {
+          "rarity": "1",
+          "category": "2",
+          "count": 72
+        },
+        {
+          "rarity": "1",
+          "category": "3",
+          "count": 63
+        },
+        {
+          "rarity": "1",
+          "category": "4",
+          "count": 83
+        },
+        {
+          "rarity": "1",
+          "category": "5",
+          "count": 159
+        },
+        {
+          "rarity": "2",
+          "category": "0",
+          "count": 16
+        },
+        {
+          "rarity": "2",
+          "category": "1",
+          "count": 19
+        },
+        {
+          "rarity": "2",
+          "category": "2",
+          "count": 60
+        },
+        {
+          "rarity": "2",
+          "category": "3",
+          "count": 51
+        },
+        {
+          "rarity": "2",
+          "category": "4",
+          "count": 46
+        }
+      ],
+      "missing_cost": [
+        {
+          "rarity": "1",
+          "category": "0",
+          "count": 16
+        },
+        {
+          "rarity": "1",
+          "category": "1",
+          "count": 2
+        },
+        {
+          "rarity": "1",
+          "category": "101",
+          "count": 6
+        },
+        {
+          "rarity": "1",
+          "category": "3",
+          "count": 2
+        },
+        {
+          "rarity": "2",
+          "category": "0",
+          "count": 2
+        },
+        {
+          "rarity": "2",
+          "category": "3",
+          "count": 2
+        },
+        {
+          "rarity": "2",
+          "category": "4",
+          "count": 2
+        },
+        {
+          "rarity": "3",
+          "category": "5",
+          "count": 20
+        },
+        {
+          "rarity": "4",
+          "category": "5",
+          "count": 20
+        },
+        {
+          "rarity": "5",
+          "category": "5",
+          "count": 142
+        },
+        {
+          "rarity": "6",
+          "category": "0",
+          "count": 14
+        },
+        {
+          "rarity": "6",
+          "category": "1",
+          "count": 31
+        },
+        {
+          "rarity": "6",
+          "category": "2",
+          "count": 117
+        },
+        {
+          "rarity": "6",
+          "category": "3",
+          "count": 116
+        },
+        {
+          "rarity": "6",
+          "category": "4",
+          "count": 67
+        }
+      ]
+    },
+    "missing_cn_examples": [
+      "1000011",
+      "1000012",
+      "1000013",
+      "1000014",
+      "1000015",
+      "1000016",
+      "100011",
+      "100021",
+      "100031",
+      "100041",
+      "100051",
+      "100061"
+    ]
+  },
+  "character_cards": {
+    "card_data_rows": 272,
+    "card_rarity_rows": 841,
+    "distinct_base_cards_in_rarity": 270,
+    "skill_set_rows": 841,
+    "skill_references": 841,
+    "distinct_referenced_skills": 292,
+    "references_per_set": {
+      "1": 841
+    },
+    "level_values": {
+      "1": 279,
+      "2": 292,
+      "3": 270
+    },
+    "refs_missing_from_union": [],
+    "refs_without_cn_localization": [
+      "100731",
+      "100791",
+      "100801",
+      "100811",
+      "100821",
+      "100901",
+      "100921",
+      "100941",
+      "100951",
+      "100961",
+      "100971",
+      "101021",
+      "101031",
+      "101091",
+      "101101",
+      "101111",
+      "101121",
+      "101131",
+      "101141",
+      "101151",
+      "101161",
+      "101171",
+      "101181",
+      "101191",
+      "101201",
+      "101211",
+      "101241",
+      "101271",
+      "101291",
+      "101301",
+      "101311",
+      "101321",
+      "101331",
+      "101341",
+      "101351",
+      "101361",
+      "101371",
+      "101411",
+      "101431",
+      "101441",
+      "101451",
+      "101491",
+      "10731",
+      "110281",
+      "11031",
+      "110331",
+      "110421",
+      "110431",
+      "110441",
+      "110471",
+      "110491",
+      "110551",
+      "110571",
+      "110631",
+      "110651",
+      "110701",
+      "110721",
+      "110761",
+      "110771",
+      "110781",
+      "110801",
+      "110821",
+      "110841",
+      "110851",
+      "110861",
+      "110871",
+      "110881",
+      "110891",
+      "110911",
+      "110931",
+      "110941",
+      "110981",
+      "110991",
+      "111001",
+      "111021",
+      "111041",
+      "111051",
+      "111061",
+      "111071",
+      "111091",
+      "111101",
+      "111131",
+      "111161",
+      "111191",
+      "111241",
+      "111271",
+      "111321",
+      "120041",
+      "120051",
+      "120061",
+      "120101",
+      "120111",
+      "120171",
+      "120181",
+      "120201",
+      "120221",
+      "120231",
+      "120241",
+      "120251",
+      "120301",
+      "120311",
+      "120321",
+      "120351",
+      "120371",
+      "120401",
+      "120411",
+      "120451",
+      "120461",
+      "120481",
+      "120501",
+      "120611",
+      "120741",
+      "120771"
+    ],
+    "sets_with_duplicate_refs": [],
+    "rarity_skill_set_missing": 0,
+    "rarity_card_missing_base": 0,
+    "rarity_values": {
+      "1": 9,
+      "2": 22,
+      "3": 270,
+      "4": 270,
+      "5": 270
+    },
+    "default_rarity_values": {
+      "0": 2,
+      "1": 9,
+      "2": 13,
+      "3": 248
+    },
+    "available_skill_set_rows": 1902,
+    "available_skill_set_ids": 270,
+    "available_refs_per_set": {
+      "7": 264,
+      "9": 6
+    },
+    "available_need_rank": {
+      "0": 810,
+      "2": 270,
+      "3": 270,
+      "4": 270,
+      "5": 270,
+      "6": 6,
+      "7": 6
+    },
+    "available_distinct_skills": 582,
+    "available_missing_from_cn": 200,
+    "available_missing_examples": [
+      "200024",
+      "200034",
+      "201243",
+      "201313",
+      "201323",
+      "201582",
+      "201632",
+      "202254",
+      "202611",
+      "202771",
+      "202881",
+      "202901"
+    ],
+    "card_data_sets_matched": 270
+  },
+  "support_cards": {
+    "rows": 362,
+    "names": 362,
+    "names_matching": 362,
+    "rarity_values": {
+      "1": 104,
+      "2": 73,
+      "3": 185
+    },
+    "support_card_type_values": {
+      "1": 344,
+      "2": 14,
+      "3": 4
+    },
+    "command_id_values": {
+      "0": 18,
+      "101": 77,
+      "102": 68,
+      "103": 71,
+      "105": 65,
+      "106": 63
+    },
+    "command_type_values": {
+      "0": 15,
+      "1": 347
+    },
+    "raw_skill_set_ids": 105,
+    "raw_skill_set_ids_found_in_skill_set": 0,
+    "skill_set_id_examples": [
+      "9081001",
+      "9081002",
+      "9081003",
+      "9081004",
+      "9081005",
+      "9081006"
+    ],
+    "effect_rows": 3120,
+    "effect_distinct_card_ids": 362,
+    "effect_card_ids_missing_in_support": 0,
+    "supports_without_effect_rows": 0,
+    "effect_types": {
+      "1": 348,
+      "2": 230,
+      "3": 75,
+      "4": 55,
+      "5": 81,
+      "6": 57,
+      "7": 46,
+      "8": 190,
+      "9": 48,
+      "10": 38,
+      "11": 55,
+      "12": 50,
+      "13": 26,
+      "14": 335,
+      "15": 250,
+      "16": 251,
+      "17": 241,
+      "18": 242,
+      "19": 290,
+      "25": 17,
+      "26": 18,
+      "27": 12,
+      "28": 13,
+      "30": 87,
+      "31": 65
+    },
+    "unique_effect_rows": 258,
+    "supports_with_nonzero_unique_effect_id": 258,
+    "nonzero_unique_effect_refs_found": 258
+  },
+  "other_raw": {
+    "story_rows": 6257,
+    "story_text_rows": 14247,
+    "story_fields": [
+      "story_id",
+      "short_story_id",
+      "card_id",
+      "card_chara_id",
+      "support_card_id",
+      "support_chara_id"
+    ],
+    "story_text_fields": [
+      "index",
+      "text"
+    ],
+    "training_effect_rows": 830,
+    "cloth_rows": 127,
+    "cloth_names": 161,
+    "cloth_ids_with_cn_name": 17,
+    "chara_names": 126
+  }
+}
