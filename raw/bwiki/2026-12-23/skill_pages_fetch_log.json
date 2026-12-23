@@ -1,0 +1,46 @@
+[
+  {
+    "file": "skill_pages_raw_batch0.json",
+    "bytes": 34882,
+    "sha256": "6e4b77088dd491d91f932ec5e2c666506808ef639735043d410d494e2e114bc1",
+    "titles_requested": 50,
+    "pages_returned": 50,
+    "missing": [],
+    "fetched_at_utc": "2026-12-23T19:47:02+00:00"
+  },
+  {
+    "file": "skill_pages_raw_batch1.json",
+    "bytes": 34425,
+    "sha256": "1809e36fa425a4d5831518f66bc720f1179a08d641b113be99879ee605d46194",
+    "titles_requested": 50,
+    "pages_returned": 50,
+    "missing": [
+      "无"
+    ],
+    "fetched_at_utc": "2026-12-23T19:47:15+00:00"
+  },
+  {
+    "file": "skill_pages_raw_batch2.json",
+    "bytes": 30775,
+    "sha256": "5523a1ffb5206b0a7637a09a510e8b3d1b00876a2b850e8e822267d7fd570c70",
+    "titles_requested": 50,
+    "pages_returned": 50,
+    "missing": [
+      "逃げ直線◯",
+      "肌あれ",
+      "練習上手○",
+      "練習ベタ",
+      "片頭痛"
+    ],
+    "fetched_at_utc": "2026-12-23T19:47:27+00:00"
+  },
+  {
+    "file": "skill_pages_raw_batch3.json",
+    "bytes": 1529,
+    "sha256": "732aeb57f1c0a0979cf0c1bb9796062e92e9e2f08313813d6b9ee227b86b8e02",
+    "titles_requested": 2,
+    "pages_returned": 2,
+    "missing": [],
+    "fetched_at_utc": "2026-12-23T19:47:39+00:00"
+  }
+]

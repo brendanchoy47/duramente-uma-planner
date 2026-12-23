@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+from collections import defaultdict
 from typing import Any, Mapping
 
 from . import __version__
@@ -241,6 +242,8 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     missing = sorted(set(str(r["id"]) for r in card_rows) - set(names))
     if missing:
         raise ValueError(f"support cards without CN names: {missing[:10]}")
+    facts, fact_stats = build_event_facts(skills_for_facts=None)
+    facts_by_id = {f["event_id"]: f for f in facts if f["event_id"]}
     cards: list[dict[str, Any]] = []
     for r in _sorted_ids(card_rows):
         cid = str(r["id"])
@@ -252,7 +255,7 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         effects = card_training_effects(r, effects_by_card.get(cid, []), unique_row)
         command_id = str(r.get("command_id", "0"))
         kind = str(r.get("support_card_type", "0"))
-        cards.append({
+        card = {
             "id": cid,
             "name": names[cid],
             "chara_id": str(r["chara_id"]),
@@ -265,12 +268,53 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "training_type_label": TRAINING_TYPE_LABELS.get(command_id),
             "command_type": _int(r.get("command_type", "0")),
             "skill_set_id_raw": str(r.get("skill_set_id", "0")),
-            "granted_skills": None,
-            "granted_skills_status": "missing_source",
+            "granted_skills": [],
+            "granted_skills_status": "partial_event_facts_only",
             "start_date_raw": _int(r.get("start_date", "0")),
             "unique_effect_id": None if unique_id == "0" else unique_id,
             "training_effects": effects,
-        })
+        }
+        cards.append(card)
+    # Enrich from the community event facts. Only numeric owner tokens are
+    # support-card IDs; shared character events are intentionally not assigned
+    # to every card of that character.
+    by_card: dict[str, dict[str, Any]] = {}
+    for card in cards:
+        events_here: list[str] = []
+        skills_here: dict[str, dict[str, Any]] = {}
+        unresolved: set[str] = set()
+        events_without_skill: list[str] = []
+        for event_id, fact in facts_by_id.items():
+            owned = False
+            for label in fact["owner_labels_raw"]:
+                for token in re.split(r"[、,，\s]+", str(label)):
+                    if token == card["id"]:
+                        owned = True
+            if not owned:
+                continue
+            events_here.append(event_id)
+            if not fact["related_skills"]:
+                events_without_skill.append(event_id)
+            for ref in fact["related_skills"]:
+                if ref["skill_id"] is None:
+                    unresolved.add(ref["name_jp"])
+                    continue
+                item = skills_here.setdefault(ref["skill_id"], {
+                    "skill_id": ref["skill_id"], "name": ref["name_cn"], "name_jp": ref["name_jp"],
+                    "in_sc_skill_table": ref["in_sc_skill_table"], "event_ids": [],
+                })
+                item["event_ids"].append(event_id)
+        events_here.sort(key=lambda x: (len(x), x))
+        for item in skills_here.values():
+            item["event_ids"].sort(key=lambda x: (len(x), x))
+        card["granted_skills"] = sorted(skills_here.values(), key=lambda x: (len(x["skill_id"]), x["skill_id"]))
+        card["granted_skills_status"] = "partial_event_facts_only" if events_here else "no_event_fact_record"
+        card["event_skill_evidence"] = {
+            "event_ids": events_here,
+            "events_without_related_skill": events_without_skill,
+            "unresolved_skill_names": sorted(unresolved),
+        }
+        by_card[cid] = card
     all_types = sorted({int(r["type"]) for r in effect_rows})
     summary = {
         "cards": len(cards),
@@ -280,9 +324,106 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "effect_types_in_regular_rows": all_types,
         "unknown_regular_effect_types": [t for t in all_types if t not in EFFECT_TYPE_LABELS],
         "cards_with_special_unique_raw": sum(1 for c in cards if c["training_effects"]["unique_effect"] and c["training_effects"]["unique_effect"]["special_raw"]),
-        "granted_skill_mappings": 0,
+        "cards_with_event_fact_records": sum(1 for c in cards if c["event_skill_evidence"]["event_ids"]),
+        "cards_with_known_event_skills": sum(1 for c in cards if c["granted_skills"]),
+        "cards_without_event_fact_records": sum(1 for c in cards if not c["event_skill_evidence"]["event_ids"]),
+        "cards_with_event_records_but_no_related_skill": sum(1 for c in cards if c["event_skill_evidence"]["event_ids"] and not c["granted_skills"]),
+        "distinct_skills_known_on_cards": len({s["skill_id"] for c in cards for s in c["granted_skills"]}),
+        "event_facts": fact_stats,
     }
     return cards, summary
+
+
+def build_event_facts(skills_for_facts: list[dict[str, Any]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Normalise public SMW event facts and resolve Japanese skill labels to IDs.
+
+    Resolution comes from raw wikitext of Japanese skill pages fetched from the
+    same wiki snapshot. ``无`` is a sentinel for "none", not a skill.
+    """
+    if skills_for_facts is None:
+        # Local import avoids a circular dependency with build_database's order.
+        skills_for_facts, _ = build_skills()
+    by_id = {s["id"]: s for s in skills_for_facts}
+    raw = json.loads((FRESH_DIR / "smw_events_raw.json").read_text(encoding="utf-8"))
+    results = raw["query"]["results"]
+    mapping: dict[str, dict[str, Any]] = {}
+    page_files = []
+    for path in sorted(FRESH_DIR.glob("skill_pages_raw_batch*.json")):
+        page_files.append(path.name)
+        page_data = json.loads(path.read_text(encoding="utf-8"))
+        for page in page_data.get("query", {}).get("pages", []):
+            if page.get("missing"):
+                continue
+            text = page["revisions"][0]["slots"]["main"]["content"]
+            idm = re.search(r"\|\s*ID\s*=\s*(\d+)", text)
+            jp = re.search(r"\|\s*技能名\s*=\s*([^\n|]+)", text)
+            cn = re.search(r"\|\s*中文名\s*=\s*([^\n|]+)", text)
+            if not idm:
+                continue
+            rec = {"skill_id": idm.group(1), "name_jp": jp.group(1).strip() if jp else page["title"], "wiki_name_cn": cn.group(1).strip() if cn else None}
+            mapping[page["title"]] = rec
+            mapping.setdefault(rec["name_jp"], rec)
+
+    def pv(value: Any) -> list[Any]:
+        if value is None or value == "":
+            return []
+        return value if isinstance(value, list) else [value]
+
+    facts: list[dict[str, Any]] = []
+    unidentified: list[dict[str, Any]] = []
+    for page_title, item in results.items():
+        p = item.get("printouts", {})
+        ids = pv(p.get("ID"))
+        owner_labels = [str(x) for x in pv(p.get("所属"))]
+        related_raw = [str(x) for x in pv(p.get("关联技能"))]
+        options = []
+        for n in range(1, 9):
+            effects = [str(x) for x in pv(p.get(f"选项{n}效果中文"))]
+            if effects:
+                options.append({"option": n, "effects": effects})
+        related = []
+        for name in related_raw:
+            if name in ("无", "無", ""):
+                continue
+            rec = mapping.get(name)
+            if rec:
+                sid = rec["skill_id"]
+                related.append({
+                    "name_jp": name, "skill_id": sid,
+                    "name_cn": by_id[sid]["name"] if sid in by_id else rec.get("wiki_name_cn"),
+                    "in_sc_skill_table": sid in by_id,
+                })
+            else:
+                related.append({"name_jp": name, "skill_id": None, "name_cn": None, "in_sc_skill_table": False})
+        fact = {
+            "event_id": str(ids[0]) if ids else None,
+            "page_title": str(page_title),
+            "page_url": item.get("fullurl"),
+            "name_jp": str(pv(p.get("事件名"))[0]) if pv(p.get("事件名")) else None,
+            "owner_labels_raw": owner_labels,
+            "related_skills": related,
+            "options": options,
+        }
+        if fact["event_id"]:
+            facts.append(fact)
+        else:
+            unidentified.append(fact)
+    facts.sort(key=lambda f: (len(f["event_id"]), f["event_id"]))
+    stats = {
+        "raw_smw_records": len(results),
+        "facts_with_event_id": len(facts),
+        "unidentified_raw_records": len(unidentified),
+        "facts_with_options": sum(1 for f in facts if f["options"]),
+        "facts_with_related_skills": sum(1 for f in facts if f["related_skills"]),
+        "distinct_related_skill_names": len({r["name_jp"] for f in facts for r in f["related_skills"]}),
+        "related_skill_references": sum(len(f["related_skills"]) for f in facts),
+        "related_skill_references_resolved_to_id": sum(1 for f in facts for r in f["related_skills"] if r["skill_id"]),
+        "resolved_ids_in_sc_skills": len({r["skill_id"] for f in facts for r in f["related_skills"] if r["in_sc_skill_table"]}),
+        "unresolved_names": sorted({r["name_jp"] for f in facts for r in f["related_skills"] if r["skill_id"] is None}),
+        "unidentified_page_titles": [f["page_title"] for f in unidentified],
+        "jp_skill_page_mapping": {"pages_parsed": len(mapping), "files": page_files},
+    }
+    return facts, stats
 
 
 def build_events() -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -368,12 +509,14 @@ def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> 
     trainees, characters, trainee_summary = build_trainees(skills)
     supports, support_summary = build_support_cards()
     events, event_summary = build_events()
+    facts, fact_summary = build_event_facts(skills)
     outputs = {
         "skills.json": skills,
         "trainees.json": trainees,
         "characters.json": characters,
         "support_cards.json": supports,
         "events.json": events,
+        "event_facts.json": facts,
     }
     for name, value in outputs.items():
         _write_json(out_dir / name, value)
@@ -399,13 +542,14 @@ def build_database(out_dir: Path = DATA_DIR, snapshot_dir: Path = FRESH_DIR) -> 
             "trainees": trainee_summary,
             "support_cards": support_summary,
             "events": event_summary,
+            "event_facts_smw": fact_summary,
         },
         "data_status": {
             "skills": "SC-localised skill definitions and EC PT table joined by ID; missing costs stay null.",
             "support_training_effects": "Computed from CN raw curves using BWIKI helper interpolation; code labels from raw helper module. Special unique-effect codes >=100 preserved raw but not decoded.",
-            "support_granted_skills": "MISSING. Raw support cards reference skill-set IDs not present in fetched skill_set table. Not inferred from names.",
+            "support_granted_skills": "PARTIAL. Event-related skills are derived only from public SMW event facts where a numeric owner token equals the support card ID and the event lists related skills. Not every card/event is covered; shared character events are not assigned to cards. Raw support-card skill-set references remain unresolved.",
             "trainee_skill_sets": "skill_set gives the single featured/unique reference per rarity row; learnable_skills comes from available_skill_set. Meaning of each field should be documented in UI.",
-            "events": "Index only: story IDs, owner relations, CN names from event text. Choice effects/hints are not yet sourced.",
+            "events": "Raw module index: story IDs, owner relations, CN names. Public SMW facts (separate event_facts.json) add option effect fragments for a subset of events.",
             "release_status": "Rows present in raw modules are not proof of live-server release. has_cn_costume_name / CN names are catalogue hints only.",
             "scenario_skills": "Missing.",
         },

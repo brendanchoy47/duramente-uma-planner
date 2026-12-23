@@ -61,7 +61,45 @@
     ],
     "unknown_regular_effect_types": [],
     "cards_with_special_unique_raw": 109,
-    "granted_skill_mappings": 0
+    "cards_with_event_fact_records": 132,
+    "cards_with_known_event_skills": 125,
+    "cards_without_event_fact_records": 230,
+    "cards_with_event_records_but_no_related_skill": 7,
+    "distinct_skills_known_on_cards": 122,
+    "event_facts": {
+      "raw_smw_records": 1532,
+      "facts_with_event_id": 1527,
+      "unidentified_raw_records": 5,
+      "facts_with_options": 1510,
+      "facts_with_related_skills": 241,
+      "distinct_related_skill_names": 151,
+      "related_skill_references": 304,
+      "related_skill_references_resolved_to_id": 294,
+      "resolved_ids_in_sc_skills": 145,
+      "unresolved_names": [
+        "片頭痛",
+        "練習ベタ",
+        "練習上手○",
+        "肌あれ",
+        "逃げ直線◯"
+      ],
+      "unidentified_page_titles": [
+        "大和赤骥/楽しめ!一番!",
+        "大和赤骥/楽しめ！1番",
+        "目白多伯/喜んでくれるかな…",
+        "荒漠英雄/読書少女と魔法少女？",
+        "西野花/ありがとうを言いたくて……！"
+      ],
+      "jp_skill_page_mapping": {
+        "pages_parsed": 146,
+        "files": [
+          "skill_pages_raw_batch0.json",
+          "skill_pages_raw_batch1.json",
+          "skill_pages_raw_batch2.json",
+          "skill_pages_raw_batch3.json"
+        ]
+      }
+    }
   },
   "events": {
     "events": 16916,
@@ -81,5 +119,39 @@
     "support_card_specific_associations": 1230,
     "distinct_support_cards_with_specific_events": 428,
     "with_choice_data": 0
+  },
+  "event_facts_smw": {
+    "raw_smw_records": 1532,
+    "facts_with_event_id": 1527,
+    "unidentified_raw_records": 5,
+    "facts_with_options": 1510,
+    "facts_with_related_skills": 241,
+    "distinct_related_skill_names": 151,
+    "related_skill_references": 304,
+    "related_skill_references_resolved_to_id": 294,
+    "resolved_ids_in_sc_skills": 145,
+    "unresolved_names": [
+      "片頭痛",
+      "練習ベタ",
+      "練習上手○",
+      "肌あれ",
+      "逃げ直線◯"
+    ],
+    "unidentified_page_titles": [
+      "大和赤骥/楽しめ!一番!",
+      "大和赤骥/楽しめ！1番",
+      "目白多伯/喜んでくれるかな…",
+      "荒漠英雄/読書少女と魔法少女？",
+      "西野花/ありがとうを言いたくて……！"
+    ],
+    "jp_skill_page_mapping": {
+      "pages_parsed": 146,
+      "files": [
+        "skill_pages_raw_batch0.json",
+        "skill_pages_raw_batch1.json",
+        "skill_pages_raw_batch2.json",
+        "skill_pages_raw_batch3.json"
+      ]
+    }
   }
 }

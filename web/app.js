@@ -1,0 +1,646 @@
+/* Uma Planner — dependency-free Simplified Chinese data browser. */
+
+const DATA = new URL("../data/", import.meta.url);
+const view = document.getElementById("view");
+const modalRoot = document.getElementById("modal-root");
+const cache = new Map();
+
+const ui = {
+  skills: { q: "", rarity: "all", category: "all", cost: "all", page: 0 },
+  supports: { q: "", rarity: "all", type: "all", page: 0 },
+  trainees: { q: "", style: "all", localizedOnly: true, page: 0 },
+  events: { q: "", namedOnly: true, page: 0 },
+};
+let renderToken = 0;
+
+const ROUTES = ["home", "skills", "supports", "trainees", "events"];
+const PAGE_SKILLS = 36;
+const PAGE_SUPPORTS = 24;
+const PAGE_TRAINEES = 25;
+const PAGE_EVENTS = 40;
+
+async function load(name) {
+  if (!cache.has(name)) {
+    const promise = fetch(new URL(name, DATA)).then((r) => {
+      if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+      return r.json();
+    });
+    cache.set(name, promise);
+  }
+  return cache.get(name);
+}
+
+function esc(value) {
+  if (value === null || value === undefined) return "";
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function richText(value) {
+  if (value === null || value === undefined) return "";
+  const cleaned = String(value).replace(/<br\s*\/?>/gi, "\n").replace(/<(?!br\b)[^>]*>/gi, "");
+  return esc(cleaned).replace(/\n/g, "<br>");
+}
+
+function plain(value) {
+  return String(value ?? "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function fmt(value) {
+  if (value === null || value === undefined) return "—";
+  return Number(value).toLocaleString("zh-CN");
+}
+
+function compactNumber(n) {
+  return Number(n).toLocaleString("zh-CN");
+}
+
+function routeName() {
+  const raw = location.hash.replace(/^#\/?/, "").split("?")[0];
+  return ROUTES.includes(raw) ? raw : "home";
+}
+
+function setNav(route) {
+  document.querySelectorAll("#nav a").forEach((a) => {
+    const active = a.dataset.route === route;
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+}
+
+function openModal(html) {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-modal-backdrop><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  document.body.style.overflow = "hidden";
+  modalRoot.querySelector("[data-close]")?.focus({ preventScroll: true });
+}
+
+function closeModal() {
+  modalRoot.innerHTML = "";
+  document.body.style.overflow = "";
+}
+
+modalRoot.addEventListener("click", (event) => {
+  if (event.target.hasAttribute("data-modal-backdrop") || event.target.closest("[data-close]")) closeModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && modalRoot.innerHTML) closeModal();
+});
+
+function searchIcon() {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>`;
+}
+
+function pager(current, totalPages) {
+  if (totalPages <= 1) return "";
+  const wanted = new Set([1, totalPages, current - 1, current, current + 1]);
+  const pages = [...wanted].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+  let html = `<button class="page-btn" data-page="${current - 1}" ${current === 1 ? "disabled" : ""} aria-label="上一页">‹</button>`;
+  let last = 0;
+  for (const p of pages) {
+    if (p - last > 1) html += `<span class="page-ellipsis">…</span>`;
+    html += `<button class="page-btn ${p === current ? "active" : ""}" data-page="${p}" ${p === current ? 'aria-current="page"' : ""}>${p}</button>`;
+    last = p;
+  }
+  html += `<button class="page-btn" data-page="${current + 1}" ${current === totalPages ? "disabled" : ""} aria-label="下一页">›</button>`;
+  return `<nav class="pagination" aria-label="分页">${html}</nav>`;
+}
+
+function pageHead(title, description, extra = "") {
+  return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${extra}</div>`;
+}
+
+function pageSlice(items, page, size) {
+  const totalPages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(Math.max(0, page), totalPages - 1);
+  return { totalPages, current, rows: items.slice(current * size, (current + 1) * size) };
+}
+
+function emptyState(message) {
+  return `<div class="empty-state"><strong>没有找到匹配结果</strong>${esc(message)}</div>`;
+}
+
+/* ------------------------------------------------------------------ home */
+
+async function renderHome() {
+  const m = await load("manifest.json");
+  const c = m.counts;
+  const skills = c.skills;
+  const sc = c.support_cards;
+  const tr = c.trainees;
+  const ev = c.events;
+  const f = c.event_facts_smw;
+  view.innerHTML = `
+    <section class="hero">
+      <span class="eyebrow">Umamusume · Simplified Chinese Database</span>
+      <h1>把每一次培育，建立在<br>可信的数据之上。</h1>
+      <p>面向简体中文服务器的赛马娘数据浏览器。先看清技能、支援卡与育成角色的真实数据，再讨论配卡与训练建议。</p>
+      <div class="hero-chips">
+        <span class="hero-chip">简体中文优先</span>
+        <span class="hero-chip">严格 Lua 解析 · 逐项校验</span>
+        <span class="hero-chip">未收录就显示为空 · 不编造数值</span>
+      </div>
+    </section>
+    <section class="stats-grid" aria-label="数据规模">
+      <a class="stat-card" href="#/skills"><div class="num">${compactNumber(skills.rows)}</div><div class="label">本地化技能</div><div class="sub">${skills.named} 个有中文名 · ${skills.with_pt_cost} 个有 PT 费用</div></a>
+      <a class="stat-card gold" href="#/supports"><div class="num">${compactNumber(sc.cards)}</div><div class="label">简体中文支援卡</div><div class="sub">SSR ${sc.rarity_counts.SSR} · SR ${sc.rarity_counts.SR} · R ${sc.rarity_counts.R}</div></a>
+      <a class="stat-card" href="#/trainees"><div class="num">${compactNumber(tr.trainees_with_cn_costume_name)}</div><div class="label">有中文服装名的赛马娘</div><div class="sub">来自 ${tr.trainees_raw} 条原始育成角色记录</div></a>
+      <a class="stat-card gold" href="#/events"><div class="num">${compactNumber(ev.events)}</div><div class="label">事件条目（索引）</div><div class="sub">${compactNumber(ev.with_cn_name)} 条有中文名 · ${compactNumber(f.facts_with_event_id)} 条事实已接入</div></a>
+    </section>
+    <div class="home-columns">
+      <section class="panel">
+        <h2>数据状态 · 已验证的内容</h2>
+        <ul class="status-list">
+          <li><span class="dot"></span><span><strong>技能：</strong>${skills.rows} 个 SC 本地化技能，中文名、描述、技能代码与原始效果槽完整；PT 费用已按技能 ID 关联，空值保留为未收录。</span></li>
+          <li><span class="dot"></span><span><strong>支援卡：</strong>${sc.cards} 张卡的稀有度、卡种与训练类型已由原始字段与公开图鉴交叉验证；训练加成曲线可按突破阶段计算。</span></li>
+          <li><span class="dot"></span><span><strong>育成角色：</strong>角色名、服装名、成长率、学习技能表、各稀有度基础属性与专属技能引用已整理，来自最新原始快照 ${tr.rarity_variants} 条稀有度记录。</span></li>
+          <li><span class="dot warn"></span><span><strong>事件：</strong>${compactNumber(ev.events)} 个事件 ID 的归属关系与可用中文名已建索引；并从社区事实库接入 ${compactNumber(f.facts_with_event_id)} 条事件的选项效果片段，其中 ${compactNumber(f.facts_with_related_skills)} 条列出了关联技能。</span></li>
+        </ul>
+        <div class="legend">最新快照生成于 ${esc(m.generated_at_utc.slice(0, 10))}（UTC）。旧项目中陈旧的生成文件未被使用。</div>
+      </section>
+      <section class="panel">
+        <h2>还没拿到的数据</h2>
+        <ul class="status-list">
+          <li><span class="dot warn"></span><span><strong>支援卡技能覆盖不全：</strong>已从事件事实关联出 <strong>${sc.cards_with_known_event_skills} / ${sc.cards}</strong> 张卡已知的事件关联技能，但其余 ${sc.cards - sc.cards_with_known_event_skills} 张暂无记录；训练启发与完整技能池仍缺，推荐算法暂不开放。</span></li>
+          <li><span class="dot warn"></span><span><strong>事件效果仍是部分：</strong>${compactNumber(f.facts_with_event_id)} 条事实含选项效果片段，但并非全部事件；原始事件模块本身只有归属。</span></li>
+          <li><span class="dot miss"></span><span><strong>剧本专属技能：</strong>尚未收录，不能据此外推剧本可得技能。</span></li>
+          <li><span class="dot warn"></span><span><strong>部分数值：</strong>${skills.without_pt_cost} 个 SC 技能在费用表中无对应行，页面显示为“未收录”，不显示为 0 或免费。</span></li>
+        </ul>
+        <div class="quick-links">
+          <a class="quick-link" href="#/skills">浏览技能 →</a>
+          <a class="quick-link" href="#/supports">查看支援卡加成 →</a>
+          <a class="quick-link" href="#/trainees">查找赛马娘 →</a>
+        </div>
+        <p class="disclaimer">配卡推荐功能尚未开放：事件事实只覆盖了部分支援卡，不能代表完整技能池。任何以此声称“最优配卡”的结果都会误导，先把数据补齐再启用推荐。</p>
+      </section>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- skills */
+
+function buildSkillCard(s) {
+  const glyph = esc((s.name || "技").trim().charAt(0));
+  const desc = esc(plain(s.description));
+  return `<button class="item-card" data-skill-id="${esc(s.id)}" type="button">
+    <div class="skill-top">
+      <span class="skill-emblem" aria-hidden="true">${glyph}</span>
+      <div class="skill-title-wrap">
+        <h3 class="skill-title">${esc(s.name)}</h3>
+        <div class="skill-meta"><span class="mini-tag">稀有度 ${s.rarity}</span><span class="mini-tag">类别 ${s.category}</span><span class="mini-tag id">#${esc(s.id)}</span></div>
+      </div>
+    </div>
+    <div class="skill-desc">${desc || "（无描述）"}</div>
+    <div class="skill-foot"><span class="pt-pill ${s.pt === null ? "unknown" : ""}">${s.pt === null ? "PT 未收录" : `PT ${s.pt}`}</span>${s.unique_skill_id ? `<span class="mini-tag">关联 ${esc(s.unique_skill_id)}</span>` : ""}</div>
+  </button>`;
+}
+
+function openSkill(id, skills) {
+  const s = skills.find((x) => x.id === id);
+  if (!s) return;
+  const effects = s.effects.length ? s.effects.map((e) => `
+    <div class="effect-item">
+      <div class="effect-title"><span>效果槽 ${e.slot}</span></div>
+      <div class="effect-fields">
+        ${e.precondition ? `<span class="code-chip">前置 ${esc(e.precondition)}</span>` : ""}
+        ${e.condition ? `<span class="code-chip">条件 ${esc(e.condition)}</span>` : ""}
+        <span class="code-chip">持续 ${esc(e.duration)}</span><span class="code-chip">冷却 ${esc(e.cooldown)}</span>
+      </div>
+      ${e.abilities.map((a) => `<div class="ability-row"><span class="ability-label">能力类型 ${a.type}</span><span class="code-chip">数值 ${fmt(a.value)}</span><span class="code-chip">usage ${a.value_usage}</span><span class="code-chip">目标 ${a.target_type} : ${a.target_value}</span></div>`).join("")}
+    </div>`).join("") : `<div class="notice">原始记录没有结构化效果槽。</div>`;
+  openModal(`
+    <div class="modal-head">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <h2>${esc(s.name)}</h2>
+      <div class="modal-sub">技能 #${esc(s.id)} · 简体中文数据</div>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="info-cell"><div class="k">技能点 PT</div><div class="v">${s.pt === null ? "未收录" : `${s.pt} PT`}</div></div>
+        <div class="info-cell"><div class="k">稀有度代码</div><div class="v">${s.rarity}</div></div>
+        <div class="info-cell"><div class="k">类别代码</div><div class="v">${s.category}</div></div>
+        <div class="info-cell"><div class="k">技能组 group_id</div><div class="v">${esc(s.group_id)}</div></div>
+        <div class="info-cell"><div class="k">EXP 类型 / 图标</div><div class="v">${s.exp_type} · ${esc(s.icon_id || "—")}</div></div>
+        <div class="info-cell"><div class="k">关联 original unique</div><div class="v">${esc(s.unique_skill_id || "—")}</div></div>
+      </div>
+      ${s.pt === null ? `<div class="notice warn"><strong>PT 未收录：</strong>当前 SC 技能数据中没有与该技能 ID 对应的费用行。它可能是不可购买、继承或进化相关技能，也可能是快照缺口；本页不会把它显示为 0 或免费。</div>` : ""}
+      <h3>技能描述</h3>
+      <div class="desc-box">${richText(s.description) || "（无）"}</div>
+      <h3>结构化效果参数</h3>
+      ${effects}
+      <div class="notice info">条件表达式、能力类型与目标编号均为原始游戏数据代码，保持原值以便后续查证与计算。</div>
+    </div>`);
+}
+
+async function renderSkills() {
+  const [skills, manifest] = await Promise.all([load("skills.json"), load("manifest.json")]);
+  const st = ui.skills;
+  const rarities = [...new Set(skills.map((s) => s.rarity))].sort((a, b) => a - b);
+  const categories = [...new Set(skills.map((s) => s.category))].sort((a, b) => a - b);
+  view.innerHTML = `
+    ${pageHead("技能图鉴", `简体中文技能定义、描述、PT 费用与原始效果参数。共 ${skills.length} 个 SC 本地化技能。`, `<span class="snapshot-pill">${esc(manifest.snapshot_directory.split("/").pop())} 快照</span>`)}
+    <section class="toolbar" aria-label="技能筛选">
+      <div class="toolbar-row">
+        <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索技能</span><input id="skill-q" class="search-input" type="search" placeholder="搜索技能名称、ID 或描述…" autocomplete="off" value="${esc(st.q)}"></label>
+        <select id="skill-rarity" class="select" aria-label="按稀有度筛选"><option value="all">全部稀有度</option>${rarities.map((r) => `<option value="${r}" ${st.rarity === String(r) ? "selected" : ""}>稀有度 ${r}</option>`).join("")}</select>
+        <select id="skill-category" class="select" aria-label="按类别筛选"><option value="all">全部类别</option>${categories.map((r) => `<option value="${r}" ${st.category === String(r) ? "selected" : ""}>类别 ${r}</option>`).join("")}</select>
+        <select id="skill-cost" class="select" aria-label="按 PT 费用收录情况筛选">
+          <option value="all" ${st.cost === "all" ? "selected" : ""}>PT：全部</option>
+          <option value="known" ${st.cost === "known" ? "selected" : ""}>已收录 PT</option>
+          <option value="missing" ${st.cost === "missing" ? "selected" : ""}>未收录 PT</option>
+        </select>
+      </div>
+    </section>
+    <div id="skills-results"></div>`;
+
+  function draw() {
+    const q = st.q.trim().toLowerCase();
+    const filtered = skills.filter((s) => {
+      if (st.rarity !== "all" && String(s.rarity) !== st.rarity) return false;
+      if (st.category !== "all" && String(s.category) !== st.category) return false;
+      if (st.cost === "known" && s.pt === null) return false;
+      if (st.cost === "missing" && s.pt !== null) return false;
+      if (!q) return true;
+      return s.name.toLowerCase().includes(q) || s.id.includes(q) || s.description.toLowerCase().includes(q);
+    });
+    const { totalPages, current, rows } = pageSlice(filtered, st.page, PAGE_SKILLS);
+    st.page = current;
+    document.getElementById("skills-results").innerHTML = `
+      <div class="summary-row"><span>找到 <strong>${filtered.length}</strong> / ${skills.length} 个技能 · 第 ${current + 1} / ${totalPages} 页</span><button class="clear-btn" type="button" data-clear-skills>清除筛选</button></div>
+      <div class="card-grid grid-skills">${rows.length ? rows.map(buildSkillCard).join("") : emptyState("试试更短的关键词，或清除部分筛选条件。")}</div>
+      ${pager(current, totalPages)}`;
+  }
+  const reset = () => { st.page = 0; draw(); };
+  document.getElementById("skill-q").addEventListener("input", (e) => { st.q = e.target.value; reset(); });
+  document.getElementById("skill-rarity").addEventListener("change", (e) => { st.rarity = e.target.value; reset(); });
+  document.getElementById("skill-category").addEventListener("change", (e) => { st.category = e.target.value; reset(); });
+  document.getElementById("skill-cost").addEventListener("change", (e) => { st.cost = e.target.value; reset(); });
+  document.getElementById("skills-results").addEventListener("click", (e) => {
+    const page = e.target.closest("[data-page]");
+    if (page && !page.disabled) { st.page = Number(page.dataset.page); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-clear-skills]")) {
+      Object.assign(st, { q: "", rarity: "all", category: "all", cost: "all", page: 0 });
+      document.getElementById("skill-q").value = "";
+      document.getElementById("skill-rarity").value = "all";
+      document.getElementById("skill-category").value = "all";
+      document.getElementById("skill-cost").value = "all";
+      draw(); return;
+    }
+    const card = e.target.closest("[data-skill-id]");
+    if (card) openSkill(card.dataset.skillId, skills);
+  });
+  draw();
+}
+
+/* -------------------------------------------------------------- supports */
+
+const TYPE_CLASS = { "速度": "speed", "耐力": "stamina", "力量": "power", "毅力": "guts", "智力": "wisdom", "友人": "friend", "团队": "team" };
+const TYPE_ORDER = ["速度", "耐力", "力量", "毅力", "智力", "友人", "团队"];
+let eventFactsById = new Map();
+
+function supportType(card) {
+  return card.training_type_label || card.card_kind_label || "未知";
+}
+
+function supportTile(card) {
+  const type = supportType(card);
+  return `<button class="item-card support-card" type="button" data-support-id="${esc(card.id)}">
+    <div class="support-art type-${TYPE_CLASS[type] || "unknown"}">
+      <span class="art-glyph" aria-hidden="true">${esc(type.charAt(0))}</span>
+      <span class="rarity">${esc(card.rarity_label)}</span>
+      <span class="type-badge">${esc(type)}</span>
+    </div>
+    <div class="support-body">
+      <div class="support-name">${esc(card.name)}</div>
+      <div class="support-known ${card.granted_skills.length ? "has-skills" : ""}">${card.granted_skills.length ? `事件技能 ${card.granted_skills.length} 项` : "技能待补"}</div>
+      <div class="support-sub"><span>#${esc(card.id)}</span><span>${esc(card.chara_name || "支援角色")}</span></div>
+    </div>
+  </button>`;
+}
+
+function openSupport(card, grade = 0) {
+  const te = card.training_effects;
+  const totals = te.totals_by_break.find((x) => x.grade === grade);
+  const standard = te.unique_effect?.standard || [];
+  const special = te.unique_effect?.special_raw || [];
+  const curveRows = te.regular_curves.map((c) => `<tr><td>${esc(c.label || `未定义效果 ${c.type}`)}</td>${c.values_by_level.filter((_, i) => [0, 4, 9, 14, 19, 24, 29, 34, 39, 44, 49].includes(i)).map((v) => `<td>${v}</td>`).join("")}</tr>`).join("");
+  const headerCells = ["初期", "Lv5", "Lv10", "Lv15", "Lv20", "Lv25", "Lv30", "Lv35", "Lv40", "Lv45", "Lv50"].map((x) => `<th>${x}</th>`).join("");
+  openModal(`
+    <div class="modal-head ${card.rarity_label === "SSR" ? "gold" : ""}">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <h2>${esc(card.name)}</h2>
+      <div class="modal-sub">${esc(card.rarity_label)} · ${esc(supportType(card))} · 支援卡 #${esc(card.id)}</div>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="info-cell"><div class="k">稀有度</div><div class="v">${esc(card.rarity_label)}</div></div>
+        <div class="info-cell"><div class="k">训练类型</div><div class="v">${esc(supportType(card))}</div></div>
+        <div class="info-cell"><div class="k">支援角色</div><div class="v">${esc(card.chara_name || "—")}</div></div>
+        <div class="info-cell"><div class="k">command_id / 卡种类</div><div class="v">${card.command_id} / ${card.support_card_type}</div></div>
+        <div class="info-cell"><div class="k">固有加成 ID</div><div class="v">${esc(card.unique_effect_id || "无")}</div></div>
+      </div>
+      <h3>训练加成 · 按突破阶段计算</h3>
+      <div class="tabs" role="tablist" aria-label="突破阶段">
+        ${[0, 1, 2, 3, 4].map((g) => `<button type="button" role="tab" aria-selected="${g === grade}" class="break-tab ${g === grade ? "active" : ""}" data-break="${g}">${g} 破${g === 4 ? " · 满破" : ""}</button>`).join("")}
+      </div>
+      <div class="break-meta">${grade} 破时支援卡等级为 <strong>Lv.${totals.card_level}</strong>。数值按 Wiki 的插值规则计算并向下取整；固有加成在达到解锁等级后计入。</div>
+      <div class="totals-grid">${totals.effects.length ? totals.effects.map((e) => `<div class="total-tile"><span>${esc(e.label || `效果 ${e.type}`)}</span><b>${fmt(e.value)}</b></div>`).join("") : `<div class="notice">该阶段没有常规加成。</div>`}</div>
+      <details class="curves"><summary>展开常规效果曲线（Lv1–50 的 11 个节点）</summary><div class="table-scroll" style="margin-top:8px"><table class="data-table"><thead><tr><th>效果</th>${headerCells}</tr></thead><tbody>${curveRows}</tbody></table></div></details>
+      <h3>固有加成（唯一效果）</h3>
+      ${te.unique_effect ? `
+        <div class="break-meta">解锁等级：Lv.${te.unique_effect.unlock_level}</div>
+        ${standard.length ? `<div class="totals-grid">${standard.map((e) => `<div class="total-tile"><span>${esc(e.label)}</span><b>+${fmt(e.value)}</b></div>`).join("")}</div>` : ""}
+        ${special.length ? `<div class="notice warn"><strong>特殊固有加成（原始编码）：</strong>${special.map((e) => `类型 ${e.type} · 数值 ${e.value}`).join("；")}。其类型代码 ≥ 100，含义尚未解码，因此没有计入上方的常规加成合计。</div>` : ""}
+      ` : `<div class="notice">这张 R 卡没有固有加成记录。</div>`}
+      <h3>事件关联技能</h3>
+      ${card.granted_skills.length ? `
+        <div class="tag-list">${card.granted_skills.map((s) => `<span class="tag ${s.in_sc_skill_table ? "" : "missing"}">${esc(s.name || s.name_jp)} <span class="rank">#${esc(s.skill_id)} · ${s.event_ids.length} 个事件</span></span>`).join("")}</div>
+        <div class="notice warn"><strong>部分来源：</strong>以上技能由该支援卡 ID 名下的社区事件事实中的“关联技能”整理而来。公开事实目前只为部分事件建档，卡片的其他事件、训练启发或完整技能池仍可能缺失。</div>
+      ` : `<div class="notice danger"><strong>暂无已知事件关联技能：</strong>公开社区事实库中没有这张卡名下的关联技能记录。这不等于该卡不提供技能；原始 <code>skill_set_id</code>（${esc(card.skill_set_id_raw)}）仍未解析。</div>`}
+    </div>`);
+  modalRoot.querySelectorAll("[data-break]").forEach((btn) => btn.addEventListener("click", () => openSupport(card, Number(btn.dataset.break))));
+}
+
+async function renderSupports() {
+  const [cards, manifest] = await Promise.all([load("support_cards.json"), load("manifest.json")]);
+  const st = ui.supports;
+  const rarities = ["SSR", "SR", "R"];
+  const typeCounts = {};
+  for (const c of cards) { const t = supportType(c); typeCounts[t] = (typeCounts[t] || 0) + 1; }
+  const types = TYPE_ORDER.filter((t) => typeCounts[t]);
+  view.innerHTML = `
+    ${pageHead("支援卡图鉴", `362 张简体中文支援卡。训练加成可由原始曲线按 0–4 破精确计算；已为 ${manifest.counts.support_cards.cards_with_known_event_skills} 张卡整理出部分事件关联技能，完整技能池仍在补齐。`, `<span class="snapshot-pill">${esc(manifest.snapshot_directory.split("/").pop())} 快照</span>`)}
+    <section class="toolbar" aria-label="支援卡筛选">
+      <div class="toolbar-row">
+        <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索支援卡</span><input id="support-q" class="search-input" type="search" placeholder="搜索支援卡名称、角色名或 ID…" autocomplete="off" value="${esc(st.q)}"></label>
+        <select id="support-rarity" class="select" aria-label="按稀有度筛选"><option value="all">全部稀有度</option>${rarities.map((r) => `<option value="${r}" ${st.rarity === r ? "selected" : ""}>${r}</option>`).join("")}</select>
+        <select id="support-type" class="select" aria-label="按类型筛选"><option value="all">全部类型</option>${types.map((t) => `<option value="${t}" ${st.type === t ? "selected" : ""}>${t}（${typeCounts[t]}）</option>`).join("")}</select>
+      </div>
+    </section>
+    <div id="supports-results"></div>`;
+
+  function draw() {
+    const q = st.q.trim().toLowerCase();
+    const filtered = cards.filter((c) => {
+      if (st.rarity !== "all" && c.rarity_label !== st.rarity) return false;
+      if (st.type !== "all" && supportType(c) !== st.type) return false;
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q) || (c.chara_name || "").toLowerCase().includes(q) || c.id.includes(q);
+    });
+    const { totalPages, current, rows } = pageSlice(filtered, st.page, PAGE_SUPPORTS);
+    st.page = current;
+    document.getElementById("supports-results").innerHTML = `
+      <div class="summary-row"><span>找到 <strong>${filtered.length}</strong> / ${cards.length} 张支援卡 · 第 ${current + 1} / ${totalPages} 页</span><button class="clear-btn" type="button" data-clear-supports>清除筛选</button></div>
+      <div class="card-grid grid-supports">${rows.length ? rows.map(supportTile).join("") : emptyState("试试搜索其他角色名或清除筛选。")}</div>
+      ${pager(current, totalPages)}`;
+  }
+  const reset = () => { st.page = 0; draw(); };
+  document.getElementById("support-q").addEventListener("input", (e) => { st.q = e.target.value; reset(); });
+  document.getElementById("support-rarity").addEventListener("change", (e) => { st.rarity = e.target.value; reset(); });
+  document.getElementById("support-type").addEventListener("change", (e) => { st.type = e.target.value; reset(); });
+  document.getElementById("supports-results").addEventListener("click", (e) => {
+    const page = e.target.closest("[data-page]");
+    if (page && !page.disabled) { st.page = Number(page.dataset.page); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-clear-supports]")) {
+      Object.assign(st, { q: "", rarity: "all", type: "all", page: 0 });
+      document.getElementById("support-q").value = "";
+      document.getElementById("support-rarity").value = "all";
+      document.getElementById("support-type").value = "all";
+      draw(); return;
+    }
+    const card = e.target.closest("[data-support-id]");
+    if (card) { const data = cards.find((x) => x.id === card.dataset.supportId); if (data) openSupport(data, 0); }
+  });
+  draw();
+}
+
+/* -------------------------------------------------------------- trainees */
+
+const GROWTH_LABELS = { speed: "速度", stamina: "耐力", pow: "力量", guts: "毅力", wiz: "智力" };
+const STAT_LABELS = { speed: "速度", stamina: "耐力", pow: "力量", guts: "毅力", wiz: "智力" };
+
+function traineeArtStyle(charaId) {
+  const hue = (Number(charaId) * 47 + 148) % 360;
+  return `background:linear-gradient(140deg,hsl(${hue} 38% 36%),hsl(${hue} 45% 24%));`;
+}
+
+function traineeTile(t) {
+  const chara = t.chara_name || `未本地化角色 #${t.chara_id}`;
+  const costume = t.costume_name || `未收录中文服装名 · ${t.id}`;
+  const glyph = esc(chara.charAt(0));
+  return `<button class="item-card trainee-card" type="button" data-trainee-id="${esc(t.id)}">
+    <div class="trainee-art" style="${traineeArtStyle(t.chara_id)}">
+      <span class="mono" aria-hidden="true">${glyph}</span>
+      <span class="gold-mark">初始 ★${t.default_rarity}</span>
+      <span class="big-name">${esc(chara)}</span>
+    </div>
+    <div class="trainee-body">
+      <div class="trainee-costume">${esc(costume)}</div>
+      <div class="trainee-stats">#${esc(t.id)} · ${t.rarity_variants.length} 个稀有度版本 · 脚质代码 ${t.running_style}</div>
+    </div>
+  </button>`;
+}
+
+function openTrainee(t, characters) {
+  const c = characters.find((x) => x.chara_id === t.chara_id) || {};
+  const title = t.display_name || `未本地化记录 #${t.id}`;
+  const growth = Object.entries(t.growth).filter(([, v]) => v).map(([k, v]) => `<span class="growth-pill">${GROWTH_LABELS[k]} ${v > 0 ? "+" : ""}${v}%</span>`).join("") || `<span class="growth-pill">无成长率加成</span>`;
+  const learnable = t.learnable_skills.length ? t.learnable_skills.map((s) => `<span class="tag ${s.name === null ? "missing" : ""}">${s.name ? esc(s.name) : `未本地化技能 #${esc(s.skill_id)}`}<span class="rank">rank ${s.need_rank}</span></span>`).join("") : `<span class="notice">该记录没有可学习的 available_skill_set。</span>`;
+  const variants = t.rarity_variants.map((v) => `<tr><td>${v.rarity}★</td>${["speed", "stamina", "pow", "guts", "wiz"].map((k) => `<td>${v.base_stats[k]}</td>`).join("")}<td>${v.skill_set_skill_name ? esc(v.skill_set_skill_name) : v.skill_set_skill_id ? `<span title="技能 ${esc(v.skill_set_skill_id)} 暂无中文名">#${esc(v.skill_set_skill_id)}（未本地化）</span>` : "—"}</td></tr>`).join("");
+  openModal(`
+    <div class="modal-head">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <h2>${esc(title)}</h2>
+      <div class="modal-sub">育成角色 #${esc(t.id)} · 角色 #${esc(t.chara_id)} · ${t.has_cn_costume_name ? "已收录中文服装名" : "中文服装名缺失"}</div>
+    </div>
+    <div class="modal-body">
+      ${t.intro || c.intro ? "" : ""}
+      <h3>角色档案</h3>
+      <div class="info-grid">
+        <div class="info-cell"><div class="k">角色名</div><div class="v">${esc(t.chara_name || "未本地化")}</div></div>
+        <div class="info-cell"><div class="k">服装名</div><div class="v">${esc(t.costume_name || "未收录")}</div></div>
+        <div class="info-cell"><div class="k">CV</div><div class="v">${esc(c.va || "—")}</div></div>
+        <div class="info-cell"><div class="k">生日</div><div class="v">${esc(c.birthday || "—")}</div></div>
+        <div class="info-cell"><div class="k">身高</div><div class="v">${esc(c.height || "—")}</div></div>
+        <div class="info-cell"><div class="k">初始稀有度 / 脚质代码</div><div class="v">★${t.default_rarity} · ${t.running_style}</div></div>
+      </div>
+      ${c.tagline ? `<h3>一句话简介</h3><div class="desc-box">${richText(c.tagline)}</div>` : ""}
+      ${c.intro ? `<h3>角色介绍</h3><div class="desc-box">${richText(c.intro)}</div>` : ""}
+      <h3>成长率加成</h3>
+      <div class="growth-row">${growth}</div>
+      <h3>可学习技能 · available_skill_set ${esc(t.available_skill_set_id)}</h3>
+      <div class="tag-list">${learnable}</div>
+      <p class="break-meta">rank 为原始 need_rank 字段。显示“未本地化”表示该技能 ID 在当前简体中文技能定义中没有对应条目，并不代表它不存在。</p>
+      <h3>各稀有度基础属性</h3>
+      <div class="table-scroll"><table class="data-table"><thead><tr><th>稀有度</th>${["速度", "耐力", "力量", "毅力", "智力"].map((x) => `<th>${x}</th>`).join("")}<th>技能组引用</th></tr></thead><tbody>${variants}</tbody></table></div>
+      <div class="notice info">每个稀有度版本的技能组只有一条技能引用；上表最后一列按原样展示并尽力关联简体中文技能名。</div>
+    </div>`);
+}
+
+async function renderTrainees() {
+  const [trainees, characters, manifest] = await Promise.all([load("trainees.json"), load("characters.json"), load("manifest.json")]);
+  const st = ui.trainees;
+  const styles = [...new Set(trainees.filter((t) => !st.localizedOnly || t.has_cn_costume_name).map((t) => t.running_style))].sort((a, b) => a - b);
+  view.innerHTML = `
+    ${pageHead("赛马娘图鉴", "按育成角色（角色 × 服装）展示成长率、可学习技能与各稀有度属性。默认只显示有中文服装名的记录。", `<span class="snapshot-pill">${esc(manifest.snapshot_directory.split("/").pop())} 快照</span>`)}
+    <section class="toolbar" aria-label="赛马娘筛选">
+      <div class="toolbar-row">
+        <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索赛马娘</span><input id="trainee-q" class="search-input" type="search" placeholder="搜索角色名、服装名或 ID…" autocomplete="off" value="${esc(st.q)}"></label>
+        <select id="trainee-style" class="select" aria-label="按脚质代码筛选"><option value="all">全部脚质代码</option>${styles.map((r) => `<option value="${r}" ${st.style === String(r) ? "selected" : ""}>脚质代码 ${r}</option>`).join("")}</select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#53606e;white-space:nowrap"><input id="trainee-localized" type="checkbox" ${st.localizedOnly ? "checked" : ""}>仅显示有中文服装名</label>
+      </div>
+    </section>
+    <div id="trainees-results"></div>`;
+
+  function draw() {
+    const q = st.q.trim().toLowerCase();
+    const filtered = trainees.filter((t) => {
+      if (st.localizedOnly && !t.has_cn_costume_name) return false;
+      if (st.style !== "all" && String(t.running_style) !== st.style) return false;
+      if (!q) return true;
+      return (t.chara_name || "").toLowerCase().includes(q) || (t.costume_name || "").toLowerCase().includes(q) || t.id.includes(q) || (t.chara_id || "").includes(q);
+    });
+    const { totalPages, current, rows } = pageSlice(filtered, st.page, PAGE_TRAINEES);
+    st.page = current;
+    document.getElementById("trainees-results").innerHTML = `
+      <div class="summary-row"><span>显示 <strong>${filtered.length}</strong> / ${trainees.length} 条育成角色记录 · 第 ${current + 1} / ${totalPages} 页</span><button class="clear-btn" type="button" data-clear-trainees>清除筛选</button></div>
+      <div class="card-grid grid-trainees">${rows.length ? rows.map(traineeTile).join("") : emptyState("也可以取消“仅显示有中文服装名”，查看尚未本地化的原始记录。")}</div>
+      ${pager(current, totalPages)}`;
+  }
+  const reset = () => { st.page = 0; draw(); };
+  document.getElementById("trainee-q").addEventListener("input", (e) => { st.q = e.target.value; reset(); });
+  document.getElementById("trainee-style").addEventListener("change", (e) => { st.style = e.target.value; reset(); });
+  document.getElementById("trainee-localized").addEventListener("change", (e) => { st.localizedOnly = e.target.checked; reset(); });
+  document.getElementById("trainees-results").addEventListener("click", (e) => {
+    const page = e.target.closest("[data-page]");
+    if (page && !page.disabled) { st.page = Number(page.dataset.page); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-clear-trainees]")) {
+      Object.assign(st, { q: "", style: "all", page: 0 });
+      document.getElementById("trainee-q").value = "";
+      document.getElementById("trainee-style").value = "all";
+      draw(); return;
+    }
+    const card = e.target.closest("[data-trainee-id]");
+    if (card) { const t = trainees.find((x) => x.id === card.dataset.traineeId); if (t) openTrainee(t, characters); }
+  });
+  draw();
+}
+
+/* ---------------------------------------------------------------- events */
+
+const OWNER_LABELS = { common: "通用", character_common: "角色通用", trainee_specific: "服装特有", support_card_specific: "支援卡特有", support_character_common: "支援角色通用" };
+
+function eventOwnersShort(e) {
+  const seen = new Set();
+  const labels = [];
+  for (const o of e.owners) {
+    let label = OWNER_LABELS[o.owner_type] || o.owner_type;
+    if (o.owner_type === "support_card_specific") label += ` #${o.support_card_id}`;
+    if (!seen.has(label)) { seen.add(label); labels.push(label); }
+  }
+  if (labels.length > 2) return `${labels.slice(0, 2).join(" / ")} +${labels.length - 2}`;
+  return labels.join(" / ");
+}
+
+function openEvent(e) {
+  const fact = eventFactsById.get(e.story_id);
+  const rows = e.owners.map((o) => `<tr><td>${esc(OWNER_LABELS[o.owner_type] || o.owner_type)}</td><td>${esc(o.card_id || "—")}</td><td>${esc(o.card_chara_id || "—")}</td><td>${esc(o.support_card_id || "—")}</td><td>${esc(o.support_chara_id || "—")}</td></tr>`).join("");
+  const related = fact?.related_skills || [];
+  const options = fact?.options || [];
+  const factsHtml = fact ? `
+      ${fact.name_jp ? `<h3>社区事实库记录</h3><div class="info-grid"><div class="info-cell"><div class="k">原页面事件名</div><div class="v">${esc(fact.name_jp)}</div></div><div class="info-cell"><div class="k">事实库所属标签（原始）</div><div class="v">${esc(fact.owner_labels_raw.join(" / "))}</div></div></div>` : ""}
+      <h3>关联技能</h3>
+      ${related.length ? `<div class="tag-list">${related.map((s) => `<span class="tag ${s.skill_id ? "" : "missing"}">${esc(s.name_cn || s.name_jp)}${s.skill_id ? ` <span class="rank">#${esc(s.skill_id)}${s.in_sc_skill_table ? "" : " · 不在 SC 技能表"}</span>` : ` <span class="rank">日文名未能映射 ID</span>`}</span>`).join("")}</div>` : `<div class="notice">该事实记录没有列出关联技能。</div>`}
+      <h3>选项效果片段</h3>
+      ${options.length ? `<div class="effect-list">${options.map((o) => `<div class="effect-item"><div class="effect-title"><span>选项 ${o.option}</span></div>${o.effects.map((x) => `<div class="effect-fragment">${richText(x)}</div>`).join("")}</div>`).join("")}</div><div class="notice warn">以上是社区维护的效果文本片段，保留原文。部分效果带条件分支、概率或随机描述，不能直接当作确定收益；文本中的技能译名也可能与简体中文客户端用语不同。</div>` : `<div class="notice">该事实记录没有选项效果文本。</div>`}
+      ${fact.page_url ? `<p class="break-meta">来源：<a href="${esc(fact.page_url)}" target="_blank" rel="noopener noreferrer">${esc(fact.page_title)} · BWIKI 事件页</a></p>` : ""}
+  ` : "";
+  openModal(`
+    <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>${e.name ? esc(e.name) : "（暂无中文名）"}</h2><div class="modal-sub">事件 story_id #${esc(e.story_id)}</div></div>
+    <div class="modal-body">
+      <div class="info-grid">
+        <div class="info-cell"><div class="k">story_id</div><div class="v">${esc(e.story_id)}</div></div>
+        <div class="info-cell"><div class="k">short_story_ids</div><div class="v">${esc(e.short_story_ids.join(", ") || "—")}</div></div>
+        <div class="info-cell"><div class="k">归属组合数</div><div class="v">${e.owners.length}</div></div>
+      </div>
+      <h3>可用名称</h3><div class="desc-box">${e.name ? esc(e.name) : "当前简体中文事件文本表中没有与该事件或其短 ID 对应的名称。"}</div>
+      <h3>归属关系（原始事件表）</h3>
+      <div class="table-scroll"><table class="owner-table"><thead><tr><th>归属类型</th><th>card_id</th><th>角色</th><th>支援卡</th><th>支援角色</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h3>选项与效果</h3>
+      ${fact ? factsHtml : `<div class="notice"><strong>暂无社区事实记录。</strong>该事件存在于原始事件归属表中，但公开社区事实库没有对应条目。其选项、属性变化和技能 hint 仍为未知；原始事件模块本身只有 ID 与归属关系。</div>`}
+    </div>`);
+}
+
+async function renderEvents() {
+  const [manifest, events, facts] = await Promise.all([load("manifest.json"), load("events.json"), load("event_facts.json")]);
+  eventFactsById = new Map(facts.map((f) => [f.event_id, f]));
+  const factCount = facts.length;
+  const st = ui.events;
+  view.innerHTML = `
+    ${pageHead("事件索引", `原始事件表的去重索引：${events.length} 个 story_id，保留多归属关系。其中部分事件已接入社区事实库的选项效果文本，覆盖仍不完整。`, `<span class="snapshot-pill">索引 ${events.length} · 事实 ${factCount}</span>`)}
+    <div class="notice warn" style="margin-bottom:16px">带“事件事实”标记的条目可以查看选项效果片段与关联技能（来自 BWIKI 社区事实库，${facts.filter((f) => f.options.length).length} 条含选项文本）。没有标记的条目只有归属与名称；不要把“没有记录”理解为“没有效果”。</div>
+    <section class="toolbar" aria-label="事件筛选">
+      <div class="toolbar-row">
+        <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索事件</span><input id="event-q" class="search-input" type="search" placeholder="搜索事件名、story_id 或支援卡 ID…" autocomplete="off" value="${esc(st.q)}"></label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#53606e;white-space:nowrap"><input id="event-named" type="checkbox" ${st.namedOnly ? "checked" : ""}>只看有中文名的条目</label>
+      </div>
+    </section>
+    <div id="events-results"></div>`;
+  function draw() {
+    const q = st.q.trim().toLowerCase();
+    const filtered = events.filter((e) => {
+      if (st.namedOnly && !e.name) return false;
+      if (!q) return true;
+      if (e.story_id.includes(q) || (e.name || "").toLowerCase().includes(q)) return true;
+      if (q.startsWith("support:") || q.startsWith("支援卡:")) {
+        const target = q.replace(/^support:|^支援卡:/, "").trim();
+        return e.owners.some((o) => o.support_card_id && o.support_card_id.includes(target));
+      }
+      return e.owners.some((o) => (o.support_card_id || "").includes(q) && /^\d+$/.test(q));
+    });
+    const { totalPages, current, rows } = pageSlice(filtered, st.page, PAGE_EVENTS);
+    st.page = current;
+    document.getElementById("events-results").innerHTML = `
+      <div class="summary-row"><span>找到 <strong>${filtered.length}</strong> / ${events.length} 个事件 · 第 ${current + 1} / ${totalPages} 页</span><button class="clear-btn" type="button" data-clear-events>清除筛选</button></div>
+      <div class="event-list">${rows.length ? rows.map((e) => { const f = eventFactsById.get(e.story_id); return `<button type="button" class="event-row" data-event-id="${esc(e.story_id)}"><span class="event-id">#${esc(e.story_id)}</span><span class="event-name ${e.name ? "" : "missing-name"}">${e.name ? esc(e.name) : "暂无中文名"}${f ? ` <span class="fact-mark">${f.options.length ? `事实 · ${f.options.length} 个选项` : "事实记录"}</span>` : ""}</span><span class="event-owner">${esc(eventOwnersShort(e))}</span></button>`; }).join("") : `<div class="empty-state"><strong>没有找到匹配事件</strong>可以搜索 story_id、中文事件名，或直接输入支援卡 ID 查找其特有事件。</div>`}</div>
+      ${pager(current, totalPages)}`;
+  }
+  const reset = () => { st.page = 0; draw(); };
+  document.getElementById("event-q").addEventListener("input", (e) => { st.q = e.target.value; reset(); });
+  document.getElementById("event-named").addEventListener("change", (e) => { st.namedOnly = e.target.checked; reset(); });
+  document.getElementById("events-results").addEventListener("click", (e) => {
+    const page = e.target.closest("[data-page]");
+    if (page && !page.disabled) { st.page = Number(page.dataset.page); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (e.target.closest("[data-clear-events]")) {
+      Object.assign(st, { q: "", page: 0 });
+      document.getElementById("event-q").value = "";
+      draw(); return;
+    }
+    const row = e.target.closest("[data-event-id]");
+    if (row) { const ev = events.find((x) => x.story_id === row.dataset.eventId); if (ev) openEvent(ev); }
+  });
+  draw();
+}
+
+/* ---------------------------------------------------------------- router */
+
+const RENDERERS = { home: renderHome, skills: renderSkills, supports: renderSupports, trainees: renderTrainees, events: renderEvents };
+
+async function route() {
+  const name = routeName();
+  const token = ++renderToken;
+  closeModal();
+  setNav(name);
+  view.innerHTML = `<section class="loading-panel"><span class="spinner" aria-hidden="true"></span>正在加载 ${({ home: "总览", skills: "技能图鉴", supports: "支援卡图鉴", trainees: "赛马娘图鉴", events: "事件索引" })[name]}…</section>`;
+  try {
+    await RENDERERS[name]();
+    if (token !== renderToken) return;
+    window.scrollTo({ top: 0, behavior: "auto" });
+    view.focus({ preventScroll: true });
+  } catch (error) {
+    if (token !== renderToken) return;
+    console.error(error);
+    view.innerHTML = `<div class="error-panel"><strong>数据加载失败。</strong><p>${esc(error.message || error)}</p><p>请确认使用项目根目录启动本地服务器（<code>python -m umaplanner serve</code>），而不是直接双击打开 HTML 文件。</p></div>`;
+  }
+}
+
+if (!location.hash) history.replaceState(null, "", "#/");
+window.addEventListener("hashchange", route);
+route();

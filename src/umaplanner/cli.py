@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     audit_p.add_argument("--out-dir", type=Path, default=None)
     build_p = sub.add_parser("build", help="build canonical SC data from the fresh BWIKI snapshot")
     build_p.add_argument("--out-dir", type=Path, default=None)
+    serve_p = sub.add_parser("serve", help="serve the local data browser")
+    serve_p.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
     if args.command == "audit":
         a = write_audit(args.raw_dir, args.out_dir)
@@ -39,5 +41,18 @@ def main(argv: list[str] | None = None) -> int:
         for name, count in m["counts"].items():
             print(name, count)
         print("wrote canonical data to", args.out_dir or DATA_DIR)
+        return 0
+    if args.command == "serve":
+        from functools import partial
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+        from .fresh_snapshot import ROOT
+        handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT))
+        with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+            print(f"Uma Planner data browser: http://127.0.0.1:{args.port}/web/")
+            print("Press Ctrl+C to stop.")
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
         return 0
     return 2

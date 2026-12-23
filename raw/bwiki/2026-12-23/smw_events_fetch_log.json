@@ -1,0 +1,20 @@
+{
+  "endpoint": "https://wiki.biligame.com/umamusume/api.php",
+  "method": "GET action=ask with inline |limit=5000",
+  "pages": [
+    {
+      "file": "smw_events_raw.json",
+      "bytes": 1563154,
+      "sha256": "fec6e4ec5e814e1672559537476056336719c0e6562b84dbd0359119ad75b69d",
+      "fetched_utc": "2026-12-23T19:45:49+00:00",
+      "returned": 1532,
+      "meta": {
+        "hash": "53a55d5275ec0ebde64ea9fcd77052ae",
+        "count": 1532,
+        "offset": 0,
+        "source": "",
+        "time": "4.920523"
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Uma Planner — 赛马娘简体中文数据图鉴：技能、支援卡效果、育成角色与事件索引。">
+  <title>Uma Planner · 简体中文数据库</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到主要内容</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/" aria-label="Uma Planner 首页">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span class="brand-text"><strong>Uma Planner</strong><small>数据浏览器 · 简体中文</small></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="主导航">
+        <a href="#/" data-route="home">总览</a>
+        <a href="#/skills" data-route="skills">技能</a>
+        <a href="#/supports" data-route="supports">支援卡</a>
+        <a href="#/trainees" data-route="trainees">赛马娘</a>
+        <a href="#/events" data-route="events">事件索引</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1">
+    <section class="loading-panel"><span class="spinner" aria-hidden="true"></span>正在加载数据库…</section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>Uma Planner</strong> · 简体中文优先 · 数据快照 <span id="snapshot-date">2026-12-23</span></p>
+    <p class="fineprint">非官方工具，与 Cygames 无关。游戏名称、角色与文本版权归其权利人所有。本页展示的是社区 Wiki 原始数据的校验与整理结果，缺口均如实标注，不把推测当作事实。</p>
+  </footer>
+  <div id="modal-root"></div>
+  <noscript><p class="noscript">此数据浏览器需要启用 JavaScript。</p></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

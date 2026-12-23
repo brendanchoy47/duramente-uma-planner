@@ -22,6 +22,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
         cls.trainees = load("trainees.json")
         cls.characters = load("characters.json")
         cls.events = load("events.json")
+        cls.facts = load("event_facts.json")
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
@@ -71,7 +72,8 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(card["name"], "[在耀眼景色的前方]无声铃鹿")
         self.assertEqual(card["rarity_label"], "SSR")
         self.assertEqual(card["training_type_label"], "速度")
-        self.assertEqual(card["granted_skills"], None)
+        self.assertEqual(card["granted_skills_status"], "partial_event_facts_only")
+        self.assertEqual([(s["skill_id"], s["name"], s["in_sc_skill_table"]) for s in card["granted_skills"]], [("200022", "逆时针○", True), ("200551", "逃亡者", True)])
         totals = {row["grade"]: {e["type"]: e["value"] for e in row["effects"]} for row in card["training_effects"]["totals_by_break"]}
         # Regular curve + unique effect added once card reaches its unique unlock level.
         self.assertEqual([totals[g][1] for g in range(5)], [25, 27, 30, 32, 35])   # 友情加成 regular
@@ -92,6 +94,32 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(u["special_raw"][0]["type"], 101)
         self.assertEqual(u["special_raw"][0]["value"], 80)
         self.assertEqual(len(u["special_raw"][0]["raw"]), 13)
+
+    def test_event_facts_and_partial_support_skill_links(self):
+        c = self.manifest["counts"]
+        facts = c["event_facts_smw"]
+        self.assertEqual(len(self.facts), 1527)
+        self.assertEqual(facts["raw_smw_records"], 1532)
+        self.assertEqual(facts["unidentified_raw_records"], 5)
+        self.assertEqual(facts["facts_with_related_skills"], 241)
+        self.assertEqual(facts["related_skill_references"], 304)
+        self.assertEqual(facts["related_skill_references_resolved_to_id"], 294)
+        self.assertEqual(facts["resolved_ids_in_sc_skills"], 145)
+        self.assertEqual(len(facts["unresolved_names"]), 5)
+        sc = c["support_cards"]
+        self.assertEqual(sc["cards_with_event_fact_records"], 132)
+        self.assertEqual(sc["cards_with_known_event_skills"], 125)
+        self.assertEqual(sc["cards_without_event_fact_records"], 230)
+        self.assertEqual(sc["cards_with_event_records_but_no_related_skill"], 7)
+        self.assertEqual(sc["distinct_skills_known_on_cards"], 122)
+        f = next(x for x in self.facts if x["event_id"] == "830029001")
+        self.assertEqual(f["related_skills"][0]["skill_id"], "201702")
+        self.assertEqual(f["related_skills"][0]["name_cn"], "不遗余力")
+        self.assertEqual(f["options"][0]["effects"][-1], "「倾其所有」的技能等级hint+2")
+        # A card with raw event definitions but no SMW fact is explicitly not filled.
+        card = self.by_support["30146"]
+        self.assertEqual(card["granted_skills"], [])
+        self.assertEqual(card["granted_skills_status"], "no_event_fact_record")
 
     def test_trainee_join_example_and_null_names(self):
         t = {x["id"]: x for x in self.trainees}
