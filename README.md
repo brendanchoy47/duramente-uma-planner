@@ -14,6 +14,7 @@ The website brand, page title, package metadata, CLI descriptions and documentat
 
 - [x] Website and project branded **Duramente - Uma Planner**
 - [x] Custom website icon/favicon from the supplied character artwork
+- [x] Header banner uses the character artwork instead of the old “U” tile; redundant 数据浏览器 · 简体中文 subtitle removed
 - [x] Project scaffold
 - [x] Import raw wiki module snapshots as unverified inputs
 - [x] Strict Lua-table parser + tests (stdlib only)
@@ -317,7 +318,7 @@ Only the tier skill-selector modal gets a `.picker-modal` compact layout; the su
 
 - Green exclusion remains always-on and independent of coverage decay: a green skill contributes neither numerator nor denominator; toggling green immediately recomputes suggestions, and all-green state shows the explanatory notice with zero rows. Marking additional skills green while coverage decay is ON never restores them as targets.
 
-- Language/server jsdom regression confirms defaults `zh-CN`, language options exactly `zh-CN,zh-TW`, server only one `zh-CN` option labelled 简体中文服, and `zh-TW` persists with `server:zh-CN`. TC changes brand/nav/deck headings, buttons, legends (`未獲得 / 配卡可覆蓋 / 已滿足`), popup/settings text, skill-table headers (`觸發條件`, `持續時間`…), property pills (`長距離`, `最終直線`) and placeholder text, including newly rendered modal/tier DOM. Throughout, SC server data is unchanged: `顺时针○`, `全神贯注`, newly added `最后冲刺`, SC card names and the raw skill description cells remain Simplified. Switching back restores all tracked chrome, resets `document.documentElement.lang` to `zh-CN`, and preserves skill names. Python now also tests the generated S2T map and allowed select values (33 tests total).
+- Language/server jsdom regression confirms defaults `zh-CN`, language options exactly `zh-CN,zh-TW`, server only one `zh-CN` option labelled 简体中文服, and `zh-TW` persists with `server:zh-CN`. TC changes nav/deck headings, buttons, legends (`未獲得 / 配卡可覆蓋 / 已滿足`), popup/settings text, skill-table headers (`觸發條件`, `持續時間`…), property pills (`長距離`, `最終直線`) and placeholder text, including newly rendered modal/tier DOM. Throughout, SC server data is unchanged: `顺时针○`, `全神贯注`, newly added `最后冲刺`, SC card names and the raw skill description cells remain Simplified. Switching back restores all tracked chrome, resets `document.documentElement.lang` to `zh-CN`, and preserves skill names. Python now also tests the generated S2T map and allowed select values (33 tests total).
 
 - Same-Uma dedupe/conflict regression confirms default 68 raw cards become 32 rows with 32 distinct `chara_id`, top10 as documented. All rarity combinations retain unique characters with counts above. In the full card picker, choosing SSR `[Q≠0]爱丽速子` marks its SR/SSR/R alternatives `20012`, `20059`, `10036` as `.conflict`/`aria-disabled` with a 同一赛马娘 label; clicking one keeps draft count unchanged and shows a same-Uma warning. Other characters add normally; removing the winner clears conflicts and allows the alternative, which then conflicts with the removed card. For 種馬配卡, manually choosing R `10036` blocks suggestion SR `20012` with the same warning; removing `10036` allows `20012` to be added. A legacy saved state with `deck=[30101,20012,10036,30002,30076]` and `breedingDeck=[10036,20012,20059]` reloads as `[30101,30002]` and `[10036]` respectively.
 
@@ -329,6 +330,8 @@ Only the tier skill-selector modal gets a `.picker-modal` compact layout; the su
 - Minimal-header regression confirms `.breeding-suggest-head` reads only `推荐卡片`: `#breeding-score-summary` and the helper sentence are absent. No target/weight/green/exclusion/shown/dedup diagnostic text is rendered initially or after toggling coverage decay; recommendation rows, decay helper, controls and notices still render and recalculate normally.
 
 - Site-icon regression confirms `web/index.html` links local PNG icons at `./assets/favicon-32.png` (32×32), `./assets/favicon-192.png` (192×192) and `./assets/apple-touch-icon.png` (180×180). All three are real RGBA PNGs derived from the supplied 500×500 artwork with LANCZOS resizing and are served from the same `web/assets/` tree as the other local assets.
+
+- Banner regression confirms `.brand-mark` is now an `img` pointing to the local `assets/favicon-192.png` artwork (42×42 desktop, 35×35 mobile), with no old text `U` mark. `.brand-text` contains only the `Duramente - Uma Planner` strong name; the 数据浏览器 · 简体中文 small subtitle and its CSS rule are removed. Component checks confirm the image loads as a real 192×192 RGBA PNG and the favicon/favicon links remain intact.
 
 ## Planned next section (not implemented yet)
 
