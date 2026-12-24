@@ -39,6 +39,7 @@ parser.
 - [x] Popup mini rarity/type icons sized independently from the card portrait; UMA sources rendered as portrait buttons; 智能識辨 paste-to-skills workflow
 - [x] UMA sources resolve portrait-less records through same-character artwork; planner tools/status grouped in dedicated toolbar and redundant headers removed
 - [x] Section 3 種馬配卡 with six saved slots, editable tier weights and ranked overall card suggestions
+- [x] Stronger 3px skill-info table outline; rarity-coloured backgrounds on every skill-selector tile (preserved while assigned)
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 4 total PT cost with manual discounts
 
@@ -264,6 +265,7 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Popup/smart regression confirms computed badge sizes 18px-auto / 19×19 vs portrait 29×38; three localized UMA sources on 逆时针○ are icon buttons with title-only names and rank overlays; the skill dialog uses the same icons. 智能識辨 exposes exactly three textareas, recognizes `顺时针 → 顺时针○` plus both exact sample lines, handles Traditional input, previews one unknown line while adding four recognized items, keeps the unknown text, moves 逆时针○ from T0 to T2, and persists the resulting T1/T2 lists.
 - Portrait/toolbar regression confirms raw source `102303` 琵琶晨光 resolves to local `102301.png`; `准备突围` shows eight unique real portraits with no fallback initials or duplicates in popup and skill dialog. The dedicated toolbar holds smart button, gear, weight summary and exactly `未获得 / 配卡可覆盖 / 已满足`; page-level title, helper sentence, “目标技能 xx 项” and old header row are gone, while gear/smart dialogs still open.
 - Section-3 regression confirms six shared-style empty slots and separate persisted `breedingDeck`; target set `T0逆时针○/T1中距离直线○/T2不遗余力` yields exactly 68 ranked candidates with top10 `20063,30085,30119,20034,10069,30120,30183,30065,20040,30127` and scores 22.1% / 21.8%. Suggestion clicks fill/toggle, seventh is rejected, slot/manual picker/clear touch only the breeding deck. Changing weights to `0/2/1` persists, shows 57 candidates and moves `20040` to 37.0%; default restore fills all fields.
+- Visual regression confirms the skill table computes to a **3px solid** dark-teal outline with darker dashed row separators. Selector tiles for white/gold/evolved/unique have four distinct computed gradient backgrounds; inherited shares rainbow. Assigning a white skill keeps its white gradient (ownership is an outline/badge only), and the thicker table border was verified in the opened skill detail.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next section (not implemented yet)

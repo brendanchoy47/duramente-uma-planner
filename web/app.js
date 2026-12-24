@@ -1385,7 +1385,7 @@ let dragSkillId = null;
       });
       addedEl.textContent = String(st.tiers[tierId].length);
       countEl.textContent = `找到 ${list.length} 个技能 · 点击加入或移除，可连续选择`;
-      grid.innerHTML = list.length ? list.map((s) => { const owner = ownerOf(s.id); return `<button class="skill-tile picker-tile ${owner ? "assigned" : ""} ${owner === tierId ? "in-target" : ""}" type="button" data-pick-skill="${esc(s.id)}" title="${esc(s.name)} · ${owner === tierId ? `已加入 ${tierId}，点击移除` : owner ? `当前在 ${owner}，点击移到 ${tierId}` : `点击加入 ${tierId}`}"><img src="${skillIcon(s)}" width="34" height="34" alt="" loading="lazy"><span class="skill-tile-name">${esc(s.name)}</span>${owner ? `<span class="picker-owner">${owner}</span>` : ""}</button>`; }).join("") : `<div class="empty-state">没有符合条件的技能</div>`;
+      grid.innerHTML = list.length ? list.map((s) => { const owner = ownerOf(s.id); return `<button class="skill-tile picker-tile rarity-skin-${skillRaritySkin(s)} ${owner ? "assigned" : ""} ${owner === tierId ? "in-target" : ""}" type="button" data-pick-skill="${esc(s.id)}" title="${esc(s.name)} · ${owner === tierId ? `已加入 ${tierId}，点击移除` : owner ? `当前在 ${owner}，点击移到 ${tierId}` : `点击加入 ${tierId}`}"><img src="${skillIcon(s)}" width="34" height="34" alt="" loading="lazy"><span class="skill-tile-name">${esc(s.name)}</span>${owner ? `<span class="picker-owner">${owner}</span>` : ""}</button>`; }).join("") : `<div class="empty-state">没有符合条件的技能</div>`;
     }
     function markButtons() {
       document.querySelectorAll("[data-pick-group]").forEach((b) => b.classList.toggle("active", b.dataset.pickGroup === local.group));

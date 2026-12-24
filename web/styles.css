@@ -405,9 +405,9 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 
 /* Compact skill table (screenshot-style, no technical/evaluation rows) */
 .skill-detail-body { padding-top: 17px; }
-.skill-info-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; border: 1px solid #d6e3d1; border-radius: 10px; overflow: hidden; }
-.skill-info-table th { width: 108px; text-align: left; vertical-align: top; padding: 7px 11px; background: #e8f4e3; color: #395f39; font-weight: 700; white-space: nowrap; border-bottom: 1px dashed #d2dfcf; line-height: 1.65; }
-.skill-info-table td { padding: 7px 11px; color: #2f3d38; vertical-align: top; border-bottom: 1px dashed #dde4d9; line-height: 1.7; overflow-wrap: anywhere; }
+.skill-info-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; border: 3px solid #688f82; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(46,91,79,.1); }
+.skill-info-table th { width: 108px; text-align: left; vertical-align: top; padding: 7px 11px; background: #e8f4e3; color: #395f39; font-weight: 700; white-space: nowrap; border-bottom: 1px dashed #a8c4b7; line-height: 1.65; }
+.skill-info-table td { padding: 7px 11px; color: #2f3d38; vertical-align: top; border-bottom: 1px dashed #b9ccc1; line-height: 1.7; overflow-wrap: anywhere; }
 .skill-info-table tr:last-child th, .skill-info-table tr:last-child td { border-bottom: 0; }
 .skill-desc-table { line-height: 1.8; }
 .skill-code-table { font: 12px/1.65 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #364842; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; padding: 0; }
@@ -581,7 +581,7 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .picker-body .summary-row { margin: 8px 1px 6px; }
 .picker-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
 .picker-tile { position: relative; padding-right: 34px; }
-.picker-tile.assigned { background: linear-gradient(108deg, #d7ebe5, #b9dcd5); border-color: #74aba1; }
+.picker-tile.assigned { border-color: #267e72; }
 .picker-owner { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: var(--brand); color: #fff; border-radius: 5px; font: 700 9px ui-monospace, Consolas, monospace; padding: 1px 4px; }
 .picker-portrait-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px 7px; padding: 2px; }
 .picker-card { overflow: hidden; }
@@ -657,7 +657,7 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .uma-skill-btn img { flex: none; }
 .uma-skill-highlight.evolved-row { background: #fff4fb; border-color: #f0b6d7; }
 .uma-badge.evolved { background: #d85b9f; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
-.picker-tile.in-target { box-shadow: inset 0 0 0 2px #1d8977; background: linear-gradient(108deg, #d3f0dc, #a8dfc8); }
+.picker-tile.in-target { outline: 2px solid #126d60; outline-offset: 1px; }
 .picker-owner { min-width: 21px; text-align: center; }
 
 /* Local game-style card rarity and training-type icons. */
@@ -793,3 +793,31 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .weight-input small { display: block; color: #8a8272; font-size: 9px; font-weight: 400; }
 .weight-input input { width: 57px; padding: 5px 5px; border: 1px solid #c9c0af; border-radius: 7px; background: #fff; color: #263d39; text-align: right; font-weight: 700; }
 @media (max-width: 560px) { .weight-inputs { grid-template-columns: 1fr; } .breeding-score-summary { display: none; } .breeding-suggest-main small { max-width: 145px; } }
+
+/* Selector skill tiles: rarity-coded backgrounds, keeping ownership highlights as borders/outlines. */
+.skill-tile.rarity-skin-white {
+  background: linear-gradient(108deg, #fbfaff 0%, #e6e5f4 48%, #d3d2e8 100%);
+  border-color: #979cb8;
+  color: #49334e;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 2px 0 #989db7;
+}
+.skill-tile.rarity-skin-gold {
+  background: linear-gradient(108deg, #fff5bf 0%, #ffe27a 46%, #f2be50 100%);
+  border-color: #c8942d;
+  color: #573700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 2px 0 #c28e2b;
+}
+.skill-tile.rarity-skin-evolved {
+  background: linear-gradient(108deg, #ffe5f4 0%, #ffb9e0 46%, #ff8dcc 100%);
+  border-color: #dc70b2;
+  color: #5c2148;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.68), 0 2px 0 #d26dac;
+}
+.skill-tile.rarity-skin-unique,
+.skill-tile.rarity-skin-inherited {
+  background: linear-gradient(115deg, #ffdaee 0%, #ffecb7 22%, #d4f8ff 48%, #d9ceff 75%, #ffdaee 100%);
+  border-color: #c396d2;
+  color: #4e3167;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.76), 0 2px 0 #b798c5;
+}
+.skill-tile.picker-tile.assigned { border-color: #267e72; }
