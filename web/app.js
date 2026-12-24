@@ -16,7 +16,7 @@ const ui = {
 };
 const REC_KEY = "umaplanner.recommend.v2";
 function defaultRecState() {
-  return { tiers: { T0: [], T1: [], T2: [] }, deck: [], breedingDeck: [], done: [], settings: { eventChancePct: 20, hintsPerRun: 2, weights: { T0: 1, T1: 0.5, T2: 0.25 } } };
+  return { settingsVersion: 2, tiers: { T0: [], T1: [], T2: [] }, deck: [], breedingDeck: [], done: [], settings: { eventChancePct: 10, hintsPerRun: 2, weights: { T0: 2, T1: 0.5, T2: 0.25 }, coverageDecayEnabled: false, coverageDiscountPct: 80 } };
 }
 function loadRecState() {
   const fallback = defaultRecState();
@@ -24,15 +24,22 @@ function loadRecState() {
     const parsed = JSON.parse(window.localStorage.getItem(REC_KEY) || "null");
     if (!parsed || typeof parsed !== "object") return fallback;
     const s = parsed.settings || {};
+    const legacy = parsed.settingsVersion !== 2;
+    const w = s.weights || {};
+    // Migrate untouched old defaults once; preserve values the user customized.
+    const oldDefaultWeights = legacy && Number(w.T0) === 1 && Number(w.T1) === 0.5 && Number(w.T2) === 0.25;
     return {
+      settingsVersion: 2,
       tiers: { T0: Array.isArray(parsed.tiers?.T0) ? parsed.tiers.T0 : [], T1: Array.isArray(parsed.tiers?.T1) ? parsed.tiers.T1 : [], T2: Array.isArray(parsed.tiers?.T2) ? parsed.tiers.T2 : [] },
       deck: Array.isArray(parsed.deck) ? parsed.deck.slice(0, 6) : [],
       breedingDeck: Array.isArray(parsed.breedingDeck) ? parsed.breedingDeck.slice(0, 6) : [],
       done: Array.isArray(parsed.done) ? parsed.done : [],
       settings: {
-        eventChancePct: Number.isFinite(Number(s.eventChancePct)) ? Math.min(100, Math.max(0, Number(s.eventChancePct))) : 20,
-        hintsPerRun: Number.isFinite(Number(s.hintsPerRun)) ? Math.min(20, Math.max(0, Math.round(Number(s.hintsPerRun)))) : 2,
-        weights: { T0: Number.isFinite(Number(s.weights?.T0)) ? Math.min(10, Math.max(0, Number(s.weights.T0))) : 1, T1: Number.isFinite(Number(s.weights?.T1)) ? Math.min(10, Math.max(0, Number(s.weights.T1))) : 0.5, T2: Number.isFinite(Number(s.weights?.T2)) ? Math.min(10, Math.max(0, Number(s.weights.T2))) : 0.25 },
+        eventChancePct: legacy && Number(s.eventChancePct) === 20 ? 10 : (Number.isFinite(Number(s.eventChancePct)) ? Math.min(100, Math.max(0, Number(s.eventChancePct))) : 10),
+        hintsPerRun: Number.isFinite(Number(s.hintsPerRun)) ? Math.min(20, Math.max(0, Math.round(Number(s.hintsPerRun) * 100) / 100)) : 2,
+        weights: oldDefaultWeights ? { T0: 2, T1: 0.5, T2: 0.25 } : { T0: Number.isFinite(Number(w.T0)) ? Math.min(10, Math.max(0, Number(w.T0))) : 2, T1: Number.isFinite(Number(w.T1)) ? Math.min(10, Math.max(0, Number(w.T1))) : 0.5, T2: Number.isFinite(Number(w.T2)) ? Math.min(10, Math.max(0, Number(w.T2))) : 0.25 },
+        coverageDecayEnabled: s.coverageDecayEnabled === true,
+        coverageDiscountPct: Number.isFinite(Number(s.coverageDiscountPct)) ? Math.min(100, Math.max(0, Number(s.coverageDiscountPct))) : 80,
       },
     };
   } catch { return fallback; }
@@ -1306,8 +1313,6 @@ async function renderRecommend() {
 let deckCoverage = new Set();
 let dragSkillId = null;
 const breedingRarities = new Set(["SSR", "SR", "R"]);
-let excludeMainCovered = false;
-let excludeBreedingCovered = false;
   function recomputeCoverage() {
     deckCoverage = new Set();
     for (const cid of st.deck) { const c = cardById.get(cid); if (c) for (const ref of c.granted_skills) deckCoverage.add(ref.skill_id); }
@@ -1320,20 +1325,20 @@ let excludeBreedingCovered = false;
       <div class="state-legend rec-toolbar-legend"><span><i class="swatch red"></i>未获得</span><span><i class="swatch blue"></i>配卡可覆盖</span><span><i class="swatch green"></i>已满足</span></div>
     </section>
     <div class="rec-workspace">
-      <section class="rec-section" aria-label="目標技能">
-        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目標技能</h2><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button></div></div>
-        <div id="rec-tiers" class="tier-table"></div>
-      </section>
       <section class="rec-section deck-plan" aria-label="战马配卡">
-        <div class="rec-section-head"><div><span class="rec-step">2</span><h2>战马配卡</h2><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
+        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>战马配卡</h2><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
         <div id="rec-deck-slots" class="deck-slots"></div>
+      </section>
+      <section class="rec-section" aria-label="目標技能">
+        <div class="rec-section-head"><div><span class="rec-step">2</span><h2>目標技能</h2><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button></div></div>
+        <div id="rec-tiers" class="tier-table"></div>
       </section>
       <section class="rec-section breeding-plan" aria-label="種馬配卡">
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
         <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 绿色（已满足）技能不计入 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
         <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
-        <div class="breeding-exclude-row" role="group" aria-label="推荐卡片排除选项"><span class="breeding-filter-label">排除</span><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-blue"> 战马配卡已覆盖（蓝色）</label><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-breeding"> 種馬配卡已覆盖</label></div>
+        <div class="breeding-exclude-row coverage-decay-row" role="group" aria-label="推荐卡片已覆盖技能降权"><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-coverage-decay-toggle"${st.settings.coverageDecayEnabled ? " checked" : ""}> 已覆盖技能动态降权</label><label class="coverage-discount-control">折减强度<input type="number" id="rec-coverage-discount" min="0" max="100" step="5" value="${esc(st.settings.coverageDiscountPct)}" aria-label="已覆盖技能折减强度百分比"><span>%</span></label><span class="coverage-decay-help" id="rec-coverage-decay-help"></span></div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1376,10 +1381,24 @@ let excludeBreedingCovered = false;
   function breedingSuggestions() {
     const targets = [];
     let ignoredGreen = 0;
-    let ignoredBlue = 0;
-    let ignoredBreeding = 0;
-    const coveredByBreeding = new Set();
-    if (excludeBreedingCovered) for (const cid of st.breedingDeck) { const card = cardById.get(cid); if (card) for (const ref of card.granted_skills) coveredByBreeding.add(ref.skill_id); }
+    let discountedCount = 0;
+    let fullyDiscounted = 0;
+    const decayEnabled = st.settings.coverageDecayEnabled === true;
+    const discount = Math.min(1, Math.max(0, Number(st.settings.coverageDiscountPct) / 100 || 0));
+    function existingCoverageProbability(sid) {
+      const relByCard = new Map((relations.skill_to_cards[sid] || []).map((rel) => [rel.card_id, rel.sources]));
+      const seenCards = new Set();
+      let miss = 1;
+      for (const deck of [st.deck, st.breedingDeck]) for (const cid of deck) {
+        if (seenCards.has(cid)) continue;
+        seenCards.add(cid);
+        const sources = relByCard.get(cid), card = cardById.get(cid);
+        if (!sources || !card) continue;
+        const p = cardAccessibility(card, sources, st.settings).total;
+        if (p > 0) miss *= Math.max(0, 1 - p);
+      }
+      return Math.max(0, Math.min(1, 1 - miss));
+    }
     const totalDesired = REC_TIERS.reduce((n, tier) => n + st.tiers[tier.id].length, 0);
     for (const tier of REC_TIERS) {
       const weight = Number(st.settings.weights[tier.id]) || 0;
@@ -1387,15 +1406,24 @@ let excludeBreedingCovered = false;
         // A green skill is already declared covered, so it contributes neither
         // to card utility nor to the normalizing weight.
         if (st.done.includes(sid)) { ignoredGreen += 1; continue; }
-        if (excludeMainCovered && deckCoverage.has(sid)) { ignoredBlue += 1; continue; }
-        if (excludeBreedingCovered && coveredByBreeding.has(sid)) { ignoredBreeding += 1; continue; }
         if (weight <= 0) continue;
         const skill = skillById.get(sid);
-        if (skill) targets.push({ sid, skill, tier: tier.id, weight });
+        if (!skill) continue;
+        let effectiveWeight = weight, existingCoverage = 0, weightFactor = 1;
+        if (decayEnabled) {
+          existingCoverage = existingCoverageProbability(sid);
+          weightFactor = 1 - discount * existingCoverage;
+          effectiveWeight = weight * weightFactor;
+          if (discount > 0 && existingCoverage > 0) {
+            discountedCount += 1;
+            if (effectiveWeight <= 0) { fullyDiscounted += 1; continue; }
+          }
+        }
+        targets.push({ sid, skill, tier: tier.id, weight: effectiveWeight, baseWeight: weight, existingCoverage, weightFactor });
       }
     }
     const totalWeight = targets.reduce((sum, x) => sum + x.weight, 0);
-    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired };
+    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
     const byCard = new Map();
     for (const target of targets) {
       for (const rel of relations.skill_to_cards[target.sid] || []) {
@@ -1410,16 +1438,16 @@ let excludeBreedingCovered = false;
         const multiplier = target.skill.rarity_class === "gold" && rel.sources.includes("event") ? 2 : 1;
         const contribution = target.weight * multiplier * access.total;
         item.rawScore += contribution; item.covered += 1; item.tiers[target.tier] += 1;
-        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, multiplier, probability: access.total, contribution, training: access.training, event: access.event, pool: access.pool });
+        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, baseWeight: target.baseWeight, existingCoverage: target.existingCoverage, weightFactor: target.weightFactor, multiplier, probability: access.total, contribution, training: access.training, event: access.event, pool: access.pool });
       }
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const items = [...byCard.values()].map((item) => ({ ...item, score: item.rawScore / totalWeight })).sort((a, b) => b.score - a.score || b.covered - a.covered || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || (CARD_TYPE_RANK[supportType(a.card)] ?? 99) - (CARD_TYPE_RANK[supportType(b.card)] ?? 99) || a.card.id.localeCompare(b.card.id));
-    return { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired };
+    return { items, totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
   }
 
   function drawBreedingSuggestions(message = "") {
-    const { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired } = breedingSuggestions();
+    const { items, totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
     const rarityItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
     const seenCharacters = new Set();
@@ -1433,18 +1461,21 @@ let excludeBreedingCovered = false;
     if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
     else if (totalDesired) summaryParts.push("0 个计分目标");
     if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
-    if (ignoredBlue) summaryParts.push(`已排除 ${ignoredBlue} 个蓝色技能`);
-    if (ignoredBreeding) summaryParts.push(`已排除 ${ignoredBreeding} 个種馬已覆盖技能`);
     if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
     if (removedDuplicates) summaryParts.push(`已去重 ${removedDuplicates} 张同赛马娘卡`);
     summary.textContent = summaryParts.join(" · ");
+    const help = document.getElementById("rec-coverage-decay-help");
+    if (help) {
+      if (!decayEnabled) help.textContent = "开启后按两套已选卡组的可得性降低目标权重";
+      else if (discount <= 0) help.textContent = "折减强度 0%，当前不会降低权重";
+      else help.textContent = `已覆盖 ${discountedCount} 项 · 按可得性折减 ${Number((discount * 100).toFixed(2))}%${fullyDiscounted ? ` · ${fullyDiscounted} 项权重归零` : ""}`;
+    }
     if (message) notice.textContent = message;
     else if (!targets.length) {
       const reasons = [];
       if (ignoredGreen) reasons.push(`${ignoredGreen} 个绿色（已满足）技能`);
-      if (ignoredBlue) reasons.push(`${ignoredBlue} 个战马配卡已覆盖的蓝色技能`);
-      if (ignoredBreeding) reasons.push(`${ignoredBreeding} 个種馬配卡已覆盖的技能`);
-      if (reasons.length) notice.textContent = `${reasons.join("、")}已排除；没有剩余的有效计分目标。取消绿色标记、关闭排除选项或调整卡组后会重新推荐。`;
+      if (fullyDiscounted) reasons.push(`折减强度使 ${fullyDiscounted} 个已覆盖目标的权重归零`);
+      if (reasons.length) notice.textContent = `${reasons.join("、")}；没有剩余的有效计分目标。取消绿色标记、关闭降权、降低折减强度或调整卡组后会重新推荐。`;
       else if (totalDesired) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
       else notice.textContent = "先在目標技能添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     }
@@ -1461,9 +1492,10 @@ let excludeBreedingCovered = false;
       const matchesHtml = orderedContributions.map((x) => {
         const tier = REC_TIERS.find((t) => t.id === x.tier);
         const sources = x.event ? `事件${x.training ? "＋启发" : ""}` : "启发";
-        return `<span class="breeding-match" data-match-skill="${esc(x.sid)}" data-match-pool="${x.pool}" data-match-sources="${esc([x.training ? "training" : "", x.event ? "event" : ""].filter(Boolean).join(","))}"><span class="breeding-match-tier tier-${tier.tone}">${x.tier}</span><span class="breeding-match-name">${esc(x.name)}</span><span class="breeding-match-source">${sources} · 启发池 ${x.pool}</span>${x.multiplier > 1 ? `<span class="breeding-match-bonus">金事件×2</span>` : ""}</span>`;
+        const decayed = x.existingCoverage > 0 && x.weightFactor < 1;
+        return `<span class="breeding-match" data-match-skill="${esc(x.sid)}" data-match-pool="${x.pool}" data-match-sources="${esc([x.training ? "training" : "", x.event ? "event" : ""].filter(Boolean).join(","))}"><span class="breeding-match-tier tier-${tier.tone}">${x.tier}</span><span class="breeding-match-name">${esc(x.name)}</span><span class="breeding-match-source">${sources} · 启发池 ${x.pool}</span>${x.multiplier > 1 ? `<span class="breeding-match-bonus">金事件×2</span>` : ""}${decayed ? `<span class="breeding-match-decay" title="两套已选卡组已有 ${(x.existingCoverage * 100).toFixed(1)}% 可得性；折减强度 ${Number((discount * 100).toFixed(2))}% → 权重 ×${x.weightFactor.toFixed(3)}">已覆盖 ${(x.existingCoverage * 100).toFixed(1)}% ↓</span>` : ""}</span>`;
       }).join("");
-      const detail = orderedContributions.map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
+      const detail = orderedContributions.map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${Number(x.weight.toFixed(4))}${x.existingCoverage > 0 ? `（基础${x.baseWeight} × 已覆盖折减${x.weightFactor.toFixed(3)}）` : ""}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
       const barWidth = Math.max(4, Math.min(100, (item.score / maxScore) * 100));
       return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><span class="breeding-matches">${matchesHtml}</span></span><span class="breeding-score"><b>${item.score.toFixed(3)}</b><i><em style="width:${barWidth.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
     }).join("");
@@ -1669,21 +1701,21 @@ let excludeBreedingCovered = false;
       <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>${gearIcon()} 高级设置 · 概率与目标权重</h2><div class="modal-sub">用于技能可得性估算与種馬配卡推荐，不改变红/蓝/绿状态</div></div>
       <div class="modal-body settings-body">
         <label class="setting-row"><div><strong>事件触发概率</strong><small>支援卡事件技能命中一次的估计概率；若该技能列在事件技能中，按此概率计入。</small></div><div class="setting-input"><input id="set-event-chance" type="number" min="0" max="100" step="1" value="${esc(s.eventChancePct)}"><span>%</span></div></label>
-        <label class="setting-row"><div><strong>每局训练启发次数</strong><small>每局从一张卡的训练技能池中抽到的 hint 总次数（整数）。假设每次等概率、独立地从该卡训练技能池中抽取。</small></div><div class="setting-input"><input id="set-hints-per-run" type="number" min="0" max="20" step="1" value="${esc(s.hintsPerRun)}"><span>次/局</span></div></label>
+        <label class="setting-row"><div><strong>每局训练启发次数</strong><small>每局从一张卡的训练技能池中抽到的 hint 期望总次数，可填小数（例如 2.5）。每次等概率、独立抽取；非整数次数按二项分布公式的连续推广计算。</small></div><div class="setting-input"><input id="set-hints-per-run" type="number" min="0" max="20" step="0.1" value="${esc(s.hintsPerRun)}"><span>次/局</span></div></label>
         <div class="settings-subhead"><strong>目标技能权重</strong><small>用于第 3 节「種馬配卡」的加权推荐；可设 0 忽略该档，权重是相对值。</small></div>
         <div class="weight-inputs">${REC_TIERS.map((tier) => `<label class="weight-input"><span>${tier.id} <small>${tier.sub}</small></span><span><input id="set-weight-${tier.id}" type="number" min="0" max="10" step="0.05" value="${esc(s.weights[tier.id])}"></span></label>`).join("")}</div>
-        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 金事件倍率 × 该卡对该技能的可得性）÷ 参与计分目标的档位权重之和<br>金事件倍率：目标为金色技能，且该卡以事件来源提供它时 = 2；其他 = 1（双倍 spark 机会）。<br>绿色（已满足）技能视为已覆盖：从推荐算法中忽略，不进入分子或分母。<br>得分是相对指数，不是概率，可能超过 1。</div>
+        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup>（启发次数可为小数）<br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（有效权重 × 金事件倍率 × 该卡对该技能的可得性）÷ 参与计分目标的有效权重之和<br>金事件倍率：目标为金色技能，且该卡以事件来源提供它时 = 2；其他 = 1（双倍 spark 机会）。<br>绿色（已满足）技能始终忽略，不进入分子或分母。<br><b>已覆盖技能动态降权（可选）</b><br>先按目前的事件概率与启发次数，计算两套已选卡組中任一张卡可提供该技能的概率 q（各卡独立，同卡只计一次）。<br>有效权重 = 档位权重 × (1 − 折减强度 × q)。<br>例如 q=90%、折减强度=80%，只剩 2 折权重；折减强度=0% 不降权，=100% 时完全覆盖的目标权重归零。<br>得分是相对指数，不是概率，可能超过 1。</div>
         <div class="settings-actions"><button type="button" class="clear-btn" id="set-defaults">恢复默认值</button><button type="button" class="btn-primary" id="set-save">保存设置</button></div>
       </div>`);
     const ev = document.getElementById("set-event-chance"), hi = document.getElementById("set-hints-per-run");
     const weightInputs = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, document.getElementById(`set-weight-${tier.id}`)]));
-    document.getElementById("set-defaults").addEventListener("click", () => { ev.value = "20"; hi.value = "2"; weightInputs.T0.value = "1"; weightInputs.T1.value = "0.5"; weightInputs.T2.value = "0.25"; });
+    document.getElementById("set-defaults").addEventListener("click", () => { ev.value = "10"; hi.value = "2"; weightInputs.T0.value = "2"; weightInputs.T1.value = "0.5"; weightInputs.T2.value = "0.25"; });
     document.getElementById("set-save").addEventListener("click", () => {
       const e = Number(ev.value), h = Number(hi.value);
       const weights = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, Number(weightInputs[tier.id].value)]));
       const badWeight = Object.values(weights).some((w) => !Number.isFinite(w) || w < 0 || w > 10) || !Object.values(weights).some((w) => w > 0);
-      if (!Number.isFinite(e) || e < 0 || e > 100 || !Number.isInteger(h) || h < 0 || h > 20 || badWeight) { ev.closest(".modal-body").querySelector(".settings-actions").insertAdjacentHTML("beforebegin", `<div class="notice danger">事件概率 0–100%，启发次数为 0–20 的整数；T0/T1/T2 权重各为 0–10，且至少一个大于 0。</div>`); return; }
-      s.eventChancePct = Math.round(e * 10) / 10; s.hintsPerRun = h; s.weights = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, Math.round(weights[tier.id] * 1000) / 1000])); saveRecState(); closeModal(); drawWeights();
+      if (!Number.isFinite(e) || e < 0 || e > 100 || !Number.isFinite(h) || h < 0 || h > 20 || badWeight) { ev.closest(".modal-body").querySelector(".settings-actions").insertAdjacentHTML("beforebegin", `<div class="notice danger">事件概率 0–100%，启发次数为 0–20（可为小数）；T0/T1/T2 权重各为 0–10，且至少一个大于 0。</div>`); return; }
+      s.eventChancePct = Math.round(e * 10) / 10; s.hintsPerRun = Math.round(h * 100) / 100; s.weights = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, Math.round(weights[tier.id] * 1000) / 1000])); saveRecState(); closeModal(); drawWeights();
     });
   }
 
@@ -1770,8 +1802,14 @@ let excludeBreedingCovered = false;
     }
     drawBreedingSuggestions();
   });
-  document.getElementById("rec-exclude-blue").addEventListener("change", (e) => { excludeMainCovered = e.target.checked; drawBreedingSuggestions(); });
-  document.getElementById("rec-exclude-breeding").addEventListener("change", (e) => { excludeBreedingCovered = e.target.checked; drawBreedingSuggestions(); });
+  document.getElementById("rec-coverage-decay-toggle").addEventListener("change", (e) => { st.settings.coverageDecayEnabled = e.target.checked; saveRecState(); drawBreedingSuggestions(); });
+  document.getElementById("rec-coverage-discount").addEventListener("change", (e) => {
+    if (e.target.value.trim() === "") { e.target.value = st.settings.coverageDiscountPct; return; }
+    const value = Number(e.target.value);
+    st.settings.coverageDiscountPct = Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value * 10) / 10)) : 80;
+    e.target.value = st.settings.coverageDiscountPct;
+    saveRecState(); drawBreedingSuggestions();
+  });
   document.getElementById("rec-breeding-suggestions").addEventListener("click", (e) => {
     const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
     const cid = row.dataset.breedingSuggest;

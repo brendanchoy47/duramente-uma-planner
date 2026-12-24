@@ -698,9 +698,10 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .support-skill-list { gap: 5px; }
 .support-info-table .uma-skill-btn { font-size: 12px; }
 
-/* Tier list rows: one skill per line, rarity paint inside, status tone via outline. */
-.tier-skills { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
-.tier-head .tier-skills { flex-direction: row; align-items: center; }
+/* Tier skills: compact rows arranged in up to four columns to fit more targets on one page. */
+.tier-skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 5px 6px; }
+.tier-skills .tier-empty { grid-column: 1 / -1; }
+.tier-head .tier-skills { display: flex; flex-direction: row; align-items: center; }
 .tier-skill { display: flex; width: 100%; min-width: 0; min-height: 38px; align-items: stretch; overflow: hidden; border: 1px solid #ded7c8; border-radius: 9px; outline: 2px solid transparent; outline-offset: -2px; background: #fff; color: #39352f; transition: outline-color .12s, box-shadow .12s, opacity .12s; }
 .tier-skill[draggable="true"] { cursor: grab; }
 .tier-skill.dragging { opacity: .42; cursor: grabbing; }
@@ -837,6 +838,7 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .breeding-match-name { flex: none; color: #344e5d; font-size: 10px; font-weight: 700; }
 .breeding-match-source { flex: none; color: #77796e; font-size: 9.2px; }
 .breeding-match-bonus { flex: none; padding: 0 3px; border-radius: 3px; background: #ffecb8; color: #7d5200; font-size: 8.8px; font-weight: 700; }
+.breeding-match-decay { flex: none; padding: 0 3px; border-radius: 3px; background: #e2f0ff; color: #245e91; font-size: 8.8px; font-weight: 700; }
 
 /* Skill selector only: compact header + dense filter cloud so many skill tiles stay visible. */
 .modal.picker-modal .modal-head { padding: 13px 52px 12px 20px; }
@@ -890,6 +892,18 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .breeding-exclude-toggle { display: inline-flex; align-items: center; gap: 4px; color: #5d655e; font-size: 10.5px; line-height: 1.5; cursor: pointer; }
 .breeding-exclude-toggle input { width: 14px; height: 14px; margin: 0; accent-color: #178875; cursor: pointer; }
 .breeding-exclude-toggle:has(input:checked) { color: #175f54; font-weight: 700; }
+.coverage-discount-control { display: inline-flex; align-items: center; gap: 4px; color: #5d655e; font-size: 10.5px; line-height: 1.5; }
+.coverage-discount-control input { width: 52px; height: 25px; padding: 2px 4px; border: 1px solid #bdb5a5; border-radius: 6px; background: #fffdf8; color: #26443f; font-family: inherit; font-weight: 700; font-size: 11px; line-height: 1.2; text-align: right; }
+.coverage-discount-control input:focus { outline: 2px solid rgba(23,136,117,.25); border-color: #178875; }
+.coverage-decay-help { color: #77796d; font-size: 10px; line-height: 1.5; }
+
+@media (max-width: 1100px) { .tier-skills { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .tier-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .tier-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .tier-label { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding-top: 0; }
+  .tier-label small { margin-top: 0; }
+}
 
 /* Rarity/type icons overlaid on the selected cards in both six-card decks. */
 .deck-art .deck-rarity-icon { position: absolute; left: 3px; bottom: 4px; width: auto; height: 16px; filter: drop-shadow(0 1px 2px rgba(15,34,31,.48)); pointer-events: none; }
