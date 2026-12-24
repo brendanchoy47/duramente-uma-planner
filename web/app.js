@@ -1181,12 +1181,12 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
 
   view.innerHTML = `
     <section class="rec-toolbar" aria-label="规划工具与状态图例">
-      <div class="rec-toolbar-tools"><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button><span class="rec-weight-summary" id="rec-weight-summary"></span></div>
+      <div class="rec-toolbar-tools"><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button><span class="rec-weight-summary" id="rec-weight-summary"></span></div>
       <div class="state-legend rec-toolbar-legend"><span><i class="swatch red"></i>未获得</span><span><i class="swatch blue"></i>配卡可覆盖</span><span><i class="swatch green"></i>已满足</span></div>
     </section>
     <div class="rec-workspace">
-      <section class="rec-section" aria-label="目标技能 Tier List">
-        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目标技能 Tier List</h2></div></div>
+      <section class="rec-section" aria-label="目標技能">
+        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目標技能</h2><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button></div></div>
         <div id="rec-tiers" class="tier-table"></div>
       </section>
       <section class="rec-section deck-plan" aria-label="战马配卡">
@@ -1290,7 +1290,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     else if (!targets.length) {
       if (ignoredGreen) notice.textContent = `${ignoredGreen} 个绿色（已满足）技能已从推荐算法中忽略；没有剩余的有效计分目标。取消绿色标记或添加其他目标后会重新推荐。`;
       else if (totalDesired) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
-      else notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
+      else notice.textContent = "先在目標技能添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     }
     else if (totalWeight <= 0) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
     else if (!items.length) notice.textContent = "当前目标技能没有可计算的支援卡来源。";
@@ -1319,7 +1319,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     wrap.innerHTML = REC_TIERS.map((tier) => {
       const chips = st.tiers[tier.id].map((sid) => {
         const s = skillById.get(sid); const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
-        return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-drag-handle" aria-hidden="true" title="拖动调整顺序或换档">⠿</span><span class="tier-status-square" role="img" aria-label="${statusLabel[tone]}" data-status="${tone}" title="${statusLabel[tone]}"></span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色方块）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button></div>`;
+        return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-status-square" role="img" aria-label="${statusLabel[tone]}" data-status="${tone}" title="${statusLabel[tone]}"></span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色方块）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button><span class="tier-drag-handle" aria-hidden="true" title="拖动调整顺序或换档">⠿</span></div>`;
       }).join("");
       return `<div class="tier-row tier-${tier.tone}" data-tier-drop="${tier.id}"><div class="tier-label"><div class="tier-title-line"><strong>${tier.title}</strong><button type="button" class="tier-add-btn" data-tier-add="${tier.id}" title="添加技能到 ${tier.title}" aria-label="添加技能到 ${tier.title}">＋</button></div><small>${tier.sub}</small></div><div class="tier-skills">${chips || `<span class="tier-empty">还没有技能</span>`}</div></div>`;
     }).join("");
