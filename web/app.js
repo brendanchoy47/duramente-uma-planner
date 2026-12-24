@@ -310,7 +310,7 @@ function acquisitionForModal(sid, skills, cards, relations, trainees, characters
       ${featured.length ? `<div class="obtain-uma-row"><span class="obtain-tag best">固有 · 最高</span><div class="obtain-uma-names">${featured.map((t) => `<button type="button" class="inline-link" data-skill-uma="${esc(t.id)}">${esc(t.display_name || t.chara_name)}</button>`).join("")}</div></div>` : ""}
       ${learnable.length ? `<div class="obtain-uma-row"><span class="obtain-tag learn">可学习 · 最高可得性</span><div class="obtain-uma-names">${learnable.map((t) => `<button type="button" class="inline-link" data-skill-uma="${esc(t.id)}">${esc(t.chara_name)}${learnAgg.get(t.id) ? `<small>R${learnAgg.get(t.id)}</small>` : ""}</button>`).join("")}</div></div>` : ""}
     </div>` : `<div class="obtain-none">暂无已本地化的赛马娘来源</div>`;
-  const cardRows = ranked.length ? ranked.map((r, i) => `<button type="button" class="obtain-card-row" data-skill-card="${esc(r.card.id)}" title="打开 ${esc(r.card.name)} 详情"><span class="obtain-rank">${i + 1}</span><img src="assets/support/${esc(r.card.id)}.png" width="32" height="43" alt="" loading="lazy"><span class="obtain-card-main"><span class="obtain-card-title"><span class="inline-icons"><span class="mini-rarity rarity-${esc(r.card.rarity_label.toLowerCase())}">${esc(r.card.rarity_label)}</span><span class="mini-type type-${TYPE_CLASS[supportType(r.card)] || "unknown"}" title="${esc(supportType(r.card))}">${esc(supportType(r.card).charAt(0))}</span></span><strong>${esc(r.card.name)}</strong></span><small>${r.training ? `启发 ${hints}次 / 池${r.pool} → ${(r.hintScore * 100).toFixed(1)}%` : ""}${r.training && r.event ? " ｜ " : ""}${r.event ? `事件 ${weights.eventChancePct}%` : ""}${r.training && r.event ? ` → ${(r.total * 100).toFixed(1)}%` : ""}</small></span><span class="obtain-score"><b>${r.total.toFixed(2)}</b><i><em style="width:${Math.min(100, Math.round(r.total * 100))}%"></em></i></span></button>`).join("") : `<div class="obtain-none">当前支援卡清单中没有该技能的来源</div>`;
+  const cardRows = ranked.length ? ranked.map((r, i) => `<button type="button" class="obtain-card-row" data-skill-card="${esc(r.card.id)}" title="打开 ${esc(r.card.name)} 详情"><span class="obtain-rank">${i + 1}</span><img src="assets/support/${esc(r.card.id)}.png" width="32" height="43" alt="" loading="lazy"><span class="obtain-card-main"><span class="obtain-card-title"><span class="inline-icons">${rarityIcon(r.card.rarity_label, "mini-rarity-icon")}${typeIcon(supportType(r.card), "mini-type-icon")}</span><strong>${esc(r.card.name)}</strong></span><small>${r.training ? `启发 ${hints}次 / 池${r.pool} → ${(r.hintScore * 100).toFixed(1)}%` : ""}${r.training && r.event ? " ｜ " : ""}${r.event ? `事件 ${weights.eventChancePct}%` : ""}${r.training && r.event ? ` → ${(r.total * 100).toFixed(1)}%` : ""}</small></span><span class="obtain-score"><b>${r.total.toFixed(2)}</b><i><em style="width:${Math.min(100, Math.round(r.total * 100))}%"></em></i></span></button>`).join("") : `<div class="obtain-none">当前支援卡清单中没有该技能的来源</div>`;
   return `<div class="obtain-modal-box"><div class="obtain-body">
     <div class="obtain-section-title">赛马娘来源 <small>最高可得性 · 点击查看角色</small></div>${uma}
     <div class="obtain-section-title">支援卡来源 <small>当前权重：事件 ${weights.eventChancePct}% · 每局 ${weights.hintsPerRun} 次启发 · 点击查看卡</small></div>
@@ -491,12 +491,25 @@ function supportType(card) {
   return card.training_type_label || card.card_kind_label || "未知";
 }
 
+// Local game-style rarity/type icons replace the compact text badges throughout
+// the card UI. Alt/title retain the readable label for accessibility.
+function rarityIcon(label, extraClass = "") {
+  const key = String(label || "").toLowerCase();
+  if (!["ssr", "sr", "r"].includes(key)) return esc(label || "");
+  return `<img class="ui-rarity-icon ${extraClass}" src="assets/ui/card-rarity-${key}.png" width="44" height="18" alt="${esc(label)}" title="${esc(label)}">`;
+}
+function typeIcon(type, extraClass = "") {
+  const key = TYPE_CLASS[type];
+  if (!key) return esc(String(type || "").charAt(0));
+  return `<img class="ui-type-icon ${extraClass}" src="assets/ui/card-type-${key}.png" width="24" height="24" alt="${esc(type)}" title="${esc(type)}">`;
+}
+
 function supportTile(card) {
   const type = supportType(card);
   return `<button class="support-tile" type="button" data-support-id="${esc(card.id)}" title="${esc(card.name)} · ${esc(card.rarity_label)} · ${esc(type)}" aria-label="${esc(card.name)}，${esc(card.rarity_label)}，${esc(type)}">
     <img class="support-portrait" src="assets/support/${esc(card.id)}.png" width="150" height="200" alt="" loading="lazy">
-    <span class="support-rarity-badge rarity-${esc(card.rarity_label.toLowerCase())}">${esc(card.rarity_label)}</span>
-    <span class="support-type-badge type-${TYPE_CLASS[type] || "unknown"}" aria-hidden="true">${esc(type.charAt(0))}</span>
+    ${rarityIcon(card.rarity_label, "support-rarity-icon")}
+    ${typeIcon(type, "support-type-icon")}
   </button>`;
 }
 
@@ -511,12 +524,12 @@ function openSupport(card, grade = 0) {
     <div class="modal-head ${card.rarity_label === "SSR" ? "gold" : ""}">
       <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
       <h2>${esc(card.name)}</h2>
-      <div class="modal-sub">${esc(card.rarity_label)} · ${esc(supportType(card))} · 支援卡 #${esc(card.id)}</div>
+      <div class="modal-sub modal-card-icons">${rarityIcon(card.rarity_label)}${typeIcon(supportType(card))}<span>支援卡 #${esc(card.id)}</span></div>
     </div>
     <div class="modal-body">
       <div class="info-grid">
-        <div class="info-cell"><div class="k">稀有度</div><div class="v">${esc(card.rarity_label)}</div></div>
-        <div class="info-cell"><div class="k">训练类型</div><div class="v">${esc(supportType(card))}</div></div>
+        <div class="info-cell"><div class="k">稀有度</div><div class="v">${rarityIcon(card.rarity_label, "inline-rarity-icon")}</div></div>
+        <div class="info-cell"><div class="k">训练类型</div><div class="v">${typeIcon(supportType(card), "inline-type-icon")}</div></div>
         <div class="info-cell"><div class="k">支援角色</div><div class="v">${esc(card.chara_name || "—")}</div></div>
       </div>
       <h3>训练加成 · 按突破阶段计算</h3>
@@ -557,11 +570,11 @@ async function renderSupports() {
       <label class="search-wrap support-search">${searchIcon()}<span class="sr-only">搜索支援卡</span><input id="support-q" class="search-input" type="search" placeholder="搜索卡名、角色名或 ID（繁/简均可）…" autocomplete="off" value="${esc(st.q)}"></label>
       <div class="filter-row" role="group" aria-label="按稀有度筛选">
         <button type="button" class="filter-btn ${st.rarity === "all" ? "active" : ""}" data-support-rarity="all">全部</button>
-        ${rarities.map((r) => `<button type="button" class="filter-btn rarity-btn-${r.toLowerCase()} ${st.rarity === r ? "active" : ""}" data-support-rarity="${r}" title="${rarities.find((x) => x === r)} · ${cards.filter((c) => c.rarity_label === r).length} 张">${r}</button>`).join("")}
+        ${rarities.map((r) => `<button type="button" class="filter-btn rarity-icon-btn ${st.rarity === r ? "active" : ""}" data-support-rarity="${r}" aria-label="${r} 稀有度 · ${cards.filter((c) => c.rarity_label === r).length} 张" title="${r} · ${cards.filter((c) => c.rarity_label === r).length} 张">${rarityIcon(r, "filter-rarity-icon")}</button>`).join("")}
       </div>
       <div class="type-filter-row" role="group" aria-label="按支援卡类型筛选">
         <button type="button" class="type-filter type-filter-all ${st.type === "all" ? "active" : ""}" data-support-type="all" title="全部类型">全</button>
-        ${types.map((t) => `<button type="button" class="type-filter type-${TYPE_CLASS[t]} ${st.type === t ? "active" : ""}" data-support-type="${esc(t)}" aria-label="${esc(t)}" aria-pressed="${st.type === t}" title="${esc(t)} · ${typeCounts[t]} 张">${esc(t.charAt(0))}</button>`).join("")}
+        ${types.map((t) => `<button type="button" class="type-filter ${st.type === t ? "active" : ""}" data-support-type="${esc(t)}" aria-label="${esc(t)}" aria-pressed="${st.type === t}" title="${esc(t)} · ${typeCounts[t]} 张">${typeIcon(t, "filter-type-icon")}</button>`).join("")}
       </div>
     </section>
     <div id="supports-results"></div>`;
@@ -1153,8 +1166,8 @@ async function renderRecommend() {
       <div class="picker-bare-head"><button class="picker-bare-close" data-close type="button" aria-label="关闭">×</button></div>
       <div class="modal-body picker-body picker-body-bare">
         <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索支援卡</span><input id="deck-pick-q" class="search-input" type="search" placeholder="搜索卡名、角色名或 ID，支持繁体/简体…" autocomplete="off"></label>
-        <div class="filter-row" id="deck-pick-rarities"><button type="button" class="filter-btn ${local.rarity === "all" ? "active" : ""}" data-pick-rarity="all">全部</button>${rarities.map((r) => `<button type="button" class="filter-btn ${local.rarity === r ? "active" : ""}" data-pick-rarity="${r}">${r}</button>`).join("")}</div>
-        <div class="type-filter-row" id="deck-pick-types"><button type="button" class="type-filter type-filter-all active" data-pick-type="all" title="全部类型">全</button>${types.map((t) => `<button type="button" class="type-filter type-${TYPE_CLASS[t]}" data-pick-type="${esc(t)}" title="${esc(t)}">${esc(t.charAt(0))}</button>`).join("")}</div>
+        <div class="filter-row" id="deck-pick-rarities"><button type="button" class="filter-btn ${local.rarity === "all" ? "active" : ""}" data-pick-rarity="all">全部</button>${rarities.map((r) => `<button type="button" class="filter-btn rarity-icon-btn ${local.rarity === r ? "active" : ""}" data-pick-rarity="${r}" aria-label="${r} 稀有度" title="${r} · ${cards.filter((c) => c.rarity_label === r).length} 张">${rarityIcon(r, "filter-rarity-icon")}</button>`).join("")}</div>
+        <div class="type-filter-row" id="deck-pick-types"><button type="button" class="type-filter type-filter-all active" data-pick-type="all" title="全部类型">全</button>${types.map((t) => `<button type="button" class="type-filter ${local.type === t ? "active" : ""}" data-pick-type="${esc(t)}" aria-label="${esc(t)}" aria-pressed="${local.type === t}" title="${esc(t)} · ${typeCounts[t]} 张">${typeIcon(t, "filter-type-icon")}</button>`).join("")}</div>
         <div class="skill-clear-row"><button type="button" class="clear-btn" data-deck-filter-reset>重置筛选</button></div>
         <div class="summary-row"><span id="deck-pick-summary"></span><span id="deck-pick-hint" class="deck-pick-hint"></span></div>
         <div id="deck-pick-grid" class="support-portrait-grid picker-portrait-grid"></div>
@@ -1176,7 +1189,7 @@ async function renderRecommend() {
       document.getElementById("deck-pick-summary").textContent = `显示 ${list.length} / ${cards.length} 张`;
       grid.innerHTML = list.map((c) => {
         const i = draft.indexOf(c.id); const type = supportType(c);
-        return `<button type="button" class="support-tile picker-card ${i >= 0 ? "selected" : ""}" data-deck-pick="${esc(c.id)}" title="${esc(c.name)}"><img class="support-portrait" src="assets/support/${esc(c.id)}.png" width="150" height="200" alt="" loading="lazy"><span class="support-rarity-badge rarity-${esc(c.rarity_label.toLowerCase())}">${esc(c.rarity_label)}</span><span class="support-type-badge type-${TYPE_CLASS[type] || "unknown"}">${esc(type.charAt(0))}</span>${i >= 0 ? `<span class="pick-order">${i + 1}</span>` : ""}</button>`;
+        return `<button type="button" class="support-tile picker-card ${i >= 0 ? "selected" : ""}" data-deck-pick="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}"><img class="support-portrait" src="assets/support/${esc(c.id)}.png" width="150" height="200" alt="" loading="lazy">${rarityIcon(c.rarity_label, "support-rarity-icon")}${typeIcon(type, "support-type-icon")}${i >= 0 ? `<span class="pick-order">${i + 1}</span>` : ""}</button>`;
       }).join("");
       updateCounts();
     }
@@ -1250,7 +1263,7 @@ async function renderRecommend() {
       <button type="button" class="obtain-card-row" data-obtain-card="${esc(r.card.id)}" title="查看 ${esc(r.card.name)} 详情">
         <span class="obtain-rank">${i + 1}</span>
         <img src="assets/support/${esc(r.card.id)}.png" width="32" height="43" alt="" loading="lazy">
-        <span class="obtain-card-main"><span class="obtain-card-title"><span class="inline-icons"><span class="mini-rarity rarity-${esc(r.card.rarity_label.toLowerCase())}">${esc(r.card.rarity_label)}</span><span class="mini-type type-${TYPE_CLASS[supportType(r.card)] || "unknown"}" title="${esc(supportType(r.card))}">${esc(supportType(r.card).charAt(0))}</span></span><strong>${esc(r.card.name)}</strong></span><small>${r.training ? `启发 ${hints}次 / 池${r.pool} → ${(r.hintScore * 100).toFixed(1)}%` : ""}${r.training && r.event ? " ｜ " : ""}${r.event ? `事件 ${st.settings.eventChancePct}%` : ""}${r.training && r.event ? ` → ${(r.total * 100).toFixed(1)}%` : ""}</small></span>
+        <span class="obtain-card-main"><span class="obtain-card-title"><span class="inline-icons">${rarityIcon(r.card.rarity_label, "mini-rarity-icon")}${typeIcon(supportType(r.card), "mini-type-icon")}</span><strong>${esc(r.card.name)}</strong></span><small>${r.training ? `启发 ${hints}次 / 池${r.pool} → ${(r.hintScore * 100).toFixed(1)}%` : ""}${r.training && r.event ? " ｜ " : ""}${r.event ? `事件 ${st.settings.eventChancePct}%` : ""}${r.training && r.event ? ` → ${(r.total * 100).toFixed(1)}%` : ""}</small></span>
         <span class="obtain-score"><b>${r.total.toFixed(2)}</b><i><em style="width:${Math.min(100, Math.round(r.total * 100))}%"></em></i></span>
       </button>`).join("") : `<div class="obtain-none">当前支援卡清单中没有该技能的来源</div>`;
     p.innerHTML = `

@@ -33,6 +33,7 @@ parser.
 - [x] Card page and card selector sort by type → rarity; skill chips use white/gold/pink/rainbow rarity skins
 - [x] Uma detail includes a separate pink 进化技能 row with icons; all learnable/evolution icons are local
 - [x] Skill selector supports multiple selections with toggle-off, moving between tiers, and an explicit Done button
+- [x] Original-style SSR/SR/R and seven training-type icons stored locally and used in place of compact text badges
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
@@ -194,13 +195,20 @@ work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別�
 - **Icons:** added the missing icon IDs `2010011` and `10052`; all 94 local skill icon PNGs now cover canonical skills plus trainee learnable/evolution references. Raw `icon_id=0` is resolved via the wiki-readable icon property.
 - **Multi-select skill picker:** clicking a skill adds it and keeps the picker open so several skills can be chosen. Clicking an already-selected skill removes it; selecting a skill owned by another tier moves it. The footer shows the target-tier count and a 完成 button. Changes persist immediately and update the underlying tiers behind the dialog.
 
+### Card rarity and type artwork
+
+The reference artwork was matched to GameTora's public support-list icons (the saved list markup labels each type). Ten local PNGs now live in `web/assets/ui/`: rarity `SSR/SR/R` are 88×36 (GameTora `utx_txt_rarity_03/02/01.png`), and seven 70×70 training icons are `speed/stamina/power/guts/wisdom/friend/team` (`utx_ico_obtain_00..06.png`). Source URL, dimensions and SHA-256 are in `web/assets/ui_manifest.json`; `tools/fetch_ui_icons.py` refreshes them.
+
+They visually replace the compact text badges on support-card tiles, card-selector tiles, rarity/type filter buttons, support-card dialog header/info cells, and acquisition card rows (both the skill dialog and recommender popup). Text remains only as accessible `alt`/`aria-label`/`title`, not as visible duplicate captions.
+
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds (schema **0.6.0**); all **31 Python tests pass**, including skill-property/display-fact assertions, rarity classes/evolution mappings, all 94 icon assets, PNG integrity and T2S mapping.
+- Fresh rebuild succeeds (schema **0.6.0**); all **32 Python tests pass**, including skill-property/display-fact assertions, rarity classes/evolution mappings, all 94 skill-icon assets, the 10 card UI icon assets, PNG integrity and T2S mapping.
 - Latest jsdom regression confirms: 養馬規劃 is first and default; 清除筛选 is left-below property buttons and resets; skill dialog has exactly the 14 requested rows with expected 居中直线◎ values and no evaluation/technical rows; card picker defaults SSR185 and is category sorted; filter reset returns SSR; selection reset works; Uma detail keeps/highlights only requested skill information.
 - Schema 0.6 regression confirms: both card surfaces default SSR185 and order type then SSR/SR/R; prerequisite white and unlock gold classes; Uma own/inherited rainbow, six white + three gold learnable chips, no rank text, separate two-item pink evolution row; selector keeps modal open for 3 adds, toggles one off, persists, and 完成 closes it.
+- Card-icon regression confirms local image badges in support tiles, both filter rows, card dialog, skill-acquisition rows and popup rows; old text-badge spans are gone; SSR default/reset and sorting/binomial checks still pass.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next sections (not implemented yet)

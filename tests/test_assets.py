@@ -59,6 +59,28 @@ class LocalAssetTests(unittest.TestCase):
         for tid in files:
             self.assertEqual(png_size((ASSETS / "uma" / f"{tid}.png").read_bytes()), (100, 109))
 
+    def test_card_rarity_and_type_icons_are_local_pngs(self):
+        manifest = json.loads((ASSETS / "ui_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(manifest["rarity"]), {"SSR", "SR", "R"})
+        self.assertEqual(set(manifest["type"]), {"速度", "耐力", "力量", "毅力", "智力", "友人", "团队"})
+        self.assertEqual(manifest["rarity"]["SSR"]["source"].rsplit("/", 1)[-1], "utx_txt_rarity_03.png")
+        self.assertEqual(manifest["rarity"]["SR"]["source"].rsplit("/", 1)[-1], "utx_txt_rarity_02.png")
+        self.assertEqual(manifest["rarity"]["R"]["source"].rsplit("/", 1)[-1], "utx_txt_rarity_01.png")
+        self.assertEqual({k: v["source"].rsplit("/", 1)[-1] for k, v in manifest["type"].items()}, {
+            "速度": "utx_ico_obtain_00.png", "耐力": "utx_ico_obtain_01.png", "力量": "utx_ico_obtain_02.png",
+            "毅力": "utx_ico_obtain_03.png", "智力": "utx_ico_obtain_04.png", "友人": "utx_ico_obtain_05.png", "团队": "utx_ico_obtain_06.png",
+        })
+        files = {p.name for p in (ASSETS / "ui").glob("*.png")}
+        self.assertEqual(len(files), 10)
+        for label, entry in manifest["rarity"].items():
+            data = (ASSETS / entry["file"]).read_bytes()
+            self.assertEqual(png_size(data), (88, 36))
+            self.assertEqual(entry["file"], f"ui/card-rarity-{label.lower()}.png")
+        for label, entry in manifest["type"].items():
+            data = (ASSETS / entry["file"]).read_bytes()
+            self.assertEqual(png_size(data), (70, 70))
+            self.assertEqual(entry["file"], f"ui/card-type-{entry['key']}.png")
+
     def test_generated_t2s_search_map_covers_examples(self):
         text = (ROOT / "web" / "t2s.js").read_text(encoding="utf-8")
         prefix = "export const T2S = "

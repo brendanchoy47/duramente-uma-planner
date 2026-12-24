@@ -1,0 +1,99 @@
+{
+  "source_page": "https://gametora.com/umamusume/supports",
+  "source_base": "https://gametora.com/images/umamusume/icons/",
+  "rarity": {
+    "SSR": {
+      "file": "ui/card-rarity-ssr.png",
+      "key": "ssr",
+      "source": "https://gametora.com/images/umamusume/icons/utx_txt_rarity_03.png",
+      "width": 88,
+      "height": 36,
+      "bytes": 2531,
+      "sha256": "64dce258961f413ee5408a38e3bafecf097a4320ff603ab90a5c7bab31518d68"
+    },
+    "SR": {
+      "file": "ui/card-rarity-sr.png",
+      "key": "sr",
+      "source": "https://gametora.com/images/umamusume/icons/utx_txt_rarity_02.png",
+      "width": 88,
+      "height": 36,
+      "bytes": 2628,
+      "sha256": "aae6dbe18eb3871c5cb0ea6a9ece03b5d24ed20e7a901d4658e41bf67c73717d"
+    },
+    "R": {
+      "file": "ui/card-rarity-r.png",
+      "key": "r",
+      "source": "https://gametora.com/images/umamusume/icons/utx_txt_rarity_01.png",
+      "width": 88,
+      "height": 36,
+      "bytes": 2295,
+      "sha256": "cb0452f07678fe96656f74010e96294268c14b646d3f2cb5bdf39d8366eb3324"
+    }
+  },
+  "type": {
+    "速度": {
+      "file": "ui/card-type-speed.png",
+      "key": "speed",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_00.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 1937,
+      "sha256": "2f717daa28f973885cbf5f1b5ad4aab097532bfba043b8551ad5440bd9c19a47"
+    },
+    "耐力": {
+      "file": "ui/card-type-stamina.png",
+      "key": "stamina",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_01.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 1554,
+      "sha256": "3f3efa620b9aeb3f33aa753befef52aeaea34facd6bb21982a8d448f0d7c72a8"
+    },
+    "力量": {
+      "file": "ui/card-type-power.png",
+      "key": "power",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_02.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 1773,
+      "sha256": "aa700b28f8ac6bdcb8ef0fdbd5dbe1fe4194228eb85f40aee5a50349e27b7b51"
+    },
+    "毅力": {
+      "file": "ui/card-type-guts.png",
+      "key": "guts",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_03.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 2028,
+      "sha256": "c6e072b1d58756a25feef5e4d85fe665fa5ad6bd234c4f39174efd17896881c3"
+    },
+    "智力": {
+      "file": "ui/card-type-wisdom.png",
+      "key": "wisdom",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_04.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 2218,
+      "sha256": "a0be3937ae5c4c48d3785c3365c478889f3f2ea10f6a46c05f0b0e5ed53c8adc"
+    },
+    "友人": {
+      "file": "ui/card-type-friend.png",
+      "key": "friend",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_05.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 1372,
+      "sha256": "ba4628daaf0e4475cc3c463c31141a1d79c229e2a95e94e626e16448044d48d2"
+    },
+    "团队": {
+      "file": "ui/card-type-team.png",
+      "key": "team",
+      "source": "https://gametora.com/images/umamusume/icons/utx_ico_obtain_06.png",
+      "width": 70,
+      "height": 70,
+      "bytes": 2319,
+      "sha256": "437c98ce45aa7e2548a172a12cde3c3b662bc9571fefc8d75b8c4f22804ad6cd"
+    }
+  },
+  "generated_at_utc": "2026-12-24T10:27:04+00:00"
+}
