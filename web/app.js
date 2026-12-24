@@ -1327,8 +1327,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       <div class="state-legend rec-toolbar-legend"><span><i class="swatch red"></i>未获得</span><span><i class="swatch blue"></i>配卡可覆盖</span><span><i class="swatch green"></i>已满足</span></div>
     </section>
     <div class="rec-workspace">
-      <section class="rec-section deck-plan" aria-label="战马配卡">
-        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>战马配卡</h2><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
+      <section class="rec-section deck-plan" aria-label="战马配卡（可选）">
+        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>战马配卡</h2><span class="deck-optional-tag">可选</span><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
         <div id="rec-deck-slots" class="deck-slots"></div>
       </section>
       <section class="rec-section" aria-label="目標技能">
