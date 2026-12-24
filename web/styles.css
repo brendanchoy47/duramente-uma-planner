@@ -860,11 +860,15 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .breed-rarity-btn.active { border-color: #1a8977; background: #e1f3ee; color: #125e52; box-shadow: 0 0 0 1px rgba(26,137,119,.18); }
 .breed-filter-rarity { width: auto; height: 17px; }
 
-/* Tier status: thick colored border (not a background fill); hover stays inside it. */
-.tier-skill { border-width: 3px; border-style: solid; border-color: #d7d0c0; outline: none; }
-.tier-skill.state-red { border-color: #c24a3e; outline: none; background: #fff; color: #39352f; }
-.tier-skill.state-blue { border-color: #2a74c3; outline: none; background: #fff; color: #39352f; }
-.tier-skill.state-green { border-color: #239164; outline: none; background: #fff; color: #39352f; }
+/* Tier status: a dedicated color square (red/blue/green) on the neutral row. */
+.tier-skill { border-width: 1px; border-style: solid; border-color: #d7d0c0; outline: none; }
+.tier-skill.state-red { border-color: #d7d0c0; outline: none; background: #fff; color: #39352f; }
+.tier-skill.state-blue { border-color: #d7d0c0; outline: none; background: #fff; color: #39352f; }
+.tier-skill.state-green { border-color: #d7d0c0; outline: none; background: #fff; color: #39352f; }
+.tier-status-square { flex: none; align-self: center; width: 15px; height: 15px; margin: 0 3px 0 1px; border-radius: 3px; background: #c24a3e; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14), 0 0 0 1px rgba(255,255,255,.85); }
+.tier-skill.state-red .tier-status-square { background: #c24a3e; }
+.tier-skill.state-blue .tier-status-square { background: #2a74c3; }
+.tier-skill.state-green .tier-status-square { background: #239164; }
 .tier-skill .tier-skill-name:hover { filter: brightness(.975); }
 
 /* Drag ordering: a clear insertion bar above/below the hovered skill row. */

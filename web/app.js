@@ -1169,6 +1169,7 @@ async function renderRecommend() {
 
   const skillCard = (c) => `<img src="assets/support/${esc(c.id)}.png" width="26" height="35" alt="" loading="lazy"><span>${esc(c.name)}</span>`;
   const skillToneClass = (sid) => `state-${st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red"}`;
+  const statusLabel = { red: "未获得", blue: "配卡可覆盖", green: "已满足" };
 let deckCoverage = new Set();
 let dragSkillId = null;
 const breedingRarities = new Set(["SSR", "SR", "R"]);
@@ -1304,19 +1305,21 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     wrap.innerHTML = REC_TIERS.map((tier) => {
       const chips = st.tiers[tier.id].map((sid) => {
         const s = skillById.get(sid); const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
-        return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-drag-handle" aria-hidden="true" title="拖动到其他档位">⠿</span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色描边）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button></div>`;
+        return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-drag-handle" aria-hidden="true" title="拖动调整顺序或换档">⠿</span><span class="tier-status-square" role="img" aria-label="${statusLabel[tone]}" data-status="${tone}" title="${statusLabel[tone]}"></span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色方块）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button></div>`;
       }).join("");
       return `<div class="tier-row tier-${tier.tone}" data-tier-drop="${tier.id}"><div class="tier-label"><div class="tier-title-line"><strong>${tier.title}</strong><button type="button" class="tier-add-btn" data-tier-add="${tier.id}" title="添加技能到 ${tier.title}" aria-label="添加技能到 ${tier.title}">＋</button></div><small>${tier.sub}</small></div><div class="tier-skills">${chips || `<span class="tier-empty">还没有技能</span>`}</div></div>`;
     }).join("");
     drawBreedingSuggestions();
   }
   function refreshTierColors() {
-    // Update only tone outlines/pressed state in place.
+    // Update only status-square data/label and pressed state in place.
     for (const btn of document.querySelectorAll("[data-tier-skill]")) {
       const sid = btn.dataset.tierSkill; const chip = btn.closest(".tier-skill");
       const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
       chip.classList.remove("state-red", "state-blue", "state-green"); chip.classList.add(`state-${tone}`);
       btn.setAttribute("aria-pressed", st.done.includes(sid));
+      const square = chip.querySelector(".tier-status-square");
+      square.dataset.status = tone; square.setAttribute("aria-label", statusLabel[tone]); square.title = statusLabel[tone];
     }
   }
 
@@ -1425,6 +1428,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
 
   // ---- 6-card planned deck picker: art-first multi-select, no one-by-one dialogs ----
   function openDeckPicker(targetKey = "deck") {
+    if (!["deck", "breedingDeck"].includes(targetKey)) targetKey = "deck";
     closeRecPopover();
     const local = { q: "", rarity: "SSR", type: "all" };
     let draft = [...st[targetKey]];
@@ -1566,7 +1570,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
   // ---- events ----
   document.getElementById("rec-settings-btn").addEventListener("click", openSettings);
   document.getElementById("rec-smart-open").addEventListener("click", openSmartRecognize);
-  document.getElementById("rec-deck-open").addEventListener("click", openDeckPicker);
+  document.getElementById("rec-deck-open").addEventListener("click", () => openDeckPicker("deck"));
   document.getElementById("rec-deck-clear").addEventListener("click", () => { closeRecPopover(); st.deck = []; saveRecState(); drawDeck(); drawTiers(); });
   document.getElementById("rec-deck-slots").addEventListener("click", (e) => {
     if (e.target.closest("[data-deck-add]")) { openDeckPicker(); return; }
