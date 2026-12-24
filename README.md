@@ -42,6 +42,7 @@ parser.
 - [x] Stronger 3px skill-info table outline; rarity-coloured backgrounds on every skill-selector tile (preserved while assigned)
 - [x] Section-3 weighted suggestions double gold-skill contributions when supplied by a card event; score shown as an unbounded relative index
 - [x] Ranked-card rows expand every matching target into per-skill chips with source and hint-pool size
+- [x] Skill selector filters compacted: dense single property cloud, smaller pills/icons/search/header, one-line clear+count footer
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 4 total PT cost with manual discounts
 
@@ -257,6 +258,15 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Matching uses the same Traditional→Simplified map plus case/whitespace and middle-dot/circle-width normalization. Exact normalized names win. If the known grade is omitted, the recognizer tries **○ first**, then ◎/×: `顺时针 → 顺时针○`, `春季优俊少女○ → itself`, `比赛的真谛·耐 → itself`. Traditional `逆時針○` also resolves. Same-name inherent/inherited pairs prefer the original inherent skill. Unknown lines are never silently dropped.
 - Live preview shows the canonical colored skill chips recognized per tier and red “未识别” lines. **识别并加入 N 项** moves/adds all recognized skills to their respective fields, persists and redraws the tiers. If something remains unresolved the dialog stays open, clears the handled lines, keeps the unresolved text, and reports how many were added versus left.
 
+### Compact skill-selector controls
+
+Only the tier skill-selector modal gets a `.picker-modal` compact layout; the support-card picker and full skill-search page keep their original spacing.
+
+- Header padding drops to 13px/12px, heading to 20px, subtitle to 11.5px; search input padding drops to 6px vertical with a 34px left icon inset.
+- Class pills are 28px high with 11.5px text and 5px gaps. The 18 icon filters shrink to 31×31px (28px art) with 5px gaps.
+- All 16 property pills now flow in **one `.picker-prop-cloud` flex-wrap container** rather than four separate full-width rows. Pills are 24px high, 11.25px text, 1px×8px padding, 4px gaps. Their approximate total width is ~787px, fitting the ~988px content width of a desktop modal in one row (they wrap gracefully on narrower screens). Each still carries its dimension in title/aria.
+- Clear button and result count now share one compact `.picker-filter-footer` directly below the property cloud, with clear still first/left. Picker footer top padding and text were also slightly reduced.
+
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
@@ -272,6 +282,7 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Section-3 regression confirms six shared-style empty slots and separate persisted `breedingDeck`; target set `T0逆时针○/T1中距离直线○/T2不遗余力` yields exactly 68 ranked candidates with top10 `20063,30085,30119,20034,10069,30120,30183,30065,20040,30127` and weighted scores 0.221 / 0.218. Suggestion clicks fill/toggle, seventh is rejected, slot/manual picker/clear touch only the breeding deck. Changing weights to `0/2/1` persists, shows 57 candidates and moves `20040` to 0.370; default restore fills all fields.
 - Gold-event regression confirms white-only scores stay 0.221/0.218 with no bonus marker; T0 `全神贯注` has contributions 20.0% × 1 × 2 = 0.400 and three event cards at score 0.400, while its source popup still reports 0.20 accessibility. Mixed equal T0 weights `{全神贯注,逆时针○}` rank gold-event cards at 0.200 above the best white card 0.194. Raising event chance to 60% recomputes the gold contribution to 1.200 and normalized score 0.600; settings formula documents the multiplier and possible score >1.
 - Recommendation-detail regression confirms old aggregated `命中 T0…` text is gone. Card `20063` shows `T0 逆时针○ · 事件＋启发 · 启发池 8`; `30085` lists both `T0逆时针○` and `T2不遗余力` each with `启发 · 启发池 6`; `30120` shows event-only `T0逆时针○ · 事件 · 启发池 7` next to training-only `T1中距离直线○ · 启发 · 启发池 7`; `30043` shows `T2不遗余力 · 事件＋启发 · 启发池 9`. Gold-event target rows show pool 7 and pool 0 correctly, with `金事件×2` on the matching skill chip.
+- Compact-selector computed-style regression confirms 13px/12px header padding, 20px title, 6px/34px compact search padding, 28px class pills, 31×31px icon filters, a single flex-wrap `.picker-prop-cloud` containing all 16 property buttons at 24px height/4px gaps, and one zero-margin clear+count footer before the tiles. Traditional search `後追直` still returns exactly 2 tiles; clear/class+property filtering, multi-select, and the shortened `找到 N 个技能 · 可连续选择` count still work.
 - Visual regression confirms the skill table computes to a **3px solid** dark-teal outline with darker dashed row separators. Selector tiles for white/gold/evolved/unique have four distinct computed gradient backgrounds; inherited shares rainbow. Assigning a white skill keeps its white gradient (ownership is an outline/badge only), and the thicker table border was verified in the opened skill detail.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 

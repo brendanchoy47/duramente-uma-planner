@@ -1375,13 +1375,12 @@ let dragSkillId = null;
         <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索技能</span><input id="pick-skill-q" class="search-input" type="search" placeholder="搜索技能名称、ID 或描述，支持繁体/简体…" autocomplete="off"></label>
         <div class="filter-row" id="pick-skill-groups">${SKILL_GROUPS.map((g) => `<button type="button" class="filter-btn" data-pick-group="${g.id}">${esc(g.label)}</button>`).join("")}</div>
         <div class="icon-filter-row">${icons.map((g) => `<button type="button" class="icon-filter" data-pick-icon="${esc(g.family)}" aria-label="技能图标组 ${esc(g.family)}" title="图标组 ${esc(g.family)} · ${g.count} 个技能"><img src="assets/skills/${esc(g.rep)}.png" width="32" height="32" alt="" loading="lazy"></button>`).join("")}</div>
-        ${SKILL_PROPERTY_ROWS.map((row) => `<div class="prop-row" role="group" aria-label="按${row.label}筛选">${row.values.map((value) => `<button type="button" class="prop-btn" data-pick-prop-key="${row.key}" data-pick-prop-value="${esc(value)}">${esc(value)}</button>`).join("")}</div>`).join("")}
-        <div class="skill-clear-row"><button type="button" class="clear-btn" data-pick-clear>清除筛选</button></div>
-        <div class="summary-row"><span id="pick-skill-count"></span></div>
+        <div class="picker-prop-cloud" role="group" aria-label="按技能属性筛选">${SKILL_PROPERTY_ROWS.map((row) => row.values.map((value) => `<button type="button" class="prop-btn" data-pick-prop-key="${row.key}" data-pick-prop-value="${esc(value)}" title="${row.label}：${esc(value)}" aria-label="${row.label}：${esc(value)}">${esc(value)}</button>`).join("")).join("")}</div>
+        <div class="picker-filter-footer"><div class="skill-clear-row"><button type="button" class="clear-btn" data-pick-clear>清除筛选</button></div><div class="summary-row"><span id="pick-skill-count"></span></div></div>
         <div id="pick-skill-grid" class="skill-tile-grid picker-grid"></div>
         <div class="picker-footer"><span>本档已加入 <strong id="pick-skill-added">${st.tiers[tierId].length}</strong> 项 · 可连续选择</span><button type="button" class="btn-primary" id="pick-skill-done">完成</button></div>
       </div>`);
-    modalRoot.querySelector(".modal")?.classList.add("wide");
+    modalRoot.querySelector(".modal")?.classList.add("wide", "picker-modal");
     const qEl = document.getElementById("pick-skill-q"), grid = document.getElementById("pick-skill-grid"), countEl = document.getElementById("pick-skill-count"), addedEl = document.getElementById("pick-skill-added");
     function ownerOf(sid) { return REC_TIERS.find((t) => st.tiers[t.id].includes(sid))?.id || null; }
     function draw() {
@@ -1393,7 +1392,7 @@ let dragSkillId = null;
         return !q || foldSearch(s.name).includes(q) || s.id.includes(q) || foldSearch(s.description).includes(q);
       });
       addedEl.textContent = String(st.tiers[tierId].length);
-      countEl.textContent = `找到 ${list.length} 个技能 · 点击加入或移除，可连续选择`;
+      countEl.textContent = `找到 ${list.length} 个技能 · 可连续选择`;
       grid.innerHTML = list.length ? list.map((s) => { const owner = ownerOf(s.id); return `<button class="skill-tile picker-tile rarity-skin-${skillRaritySkin(s)} ${owner ? "assigned" : ""} ${owner === tierId ? "in-target" : ""}" type="button" data-pick-skill="${esc(s.id)}" title="${esc(s.name)} · ${owner === tierId ? `已加入 ${tierId}，点击移除` : owner ? `当前在 ${owner}，点击移到 ${tierId}` : `点击加入 ${tierId}`}"><img src="${skillIcon(s)}" width="34" height="34" alt="" loading="lazy"><span class="skill-tile-name">${esc(s.name)}</span>${owner ? `<span class="picker-owner">${owner}</span>` : ""}</button>`; }).join("") : `<div class="empty-state">没有符合条件的技能</div>`;
     }
     function markButtons() {
