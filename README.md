@@ -13,6 +13,7 @@ The website brand, page title, package metadata, CLI descriptions and documentat
 ## Status
 
 - [x] Website and project branded **Duramente - Uma Planner**
+- [x] Custom website icon/favicon from the supplied character artwork
 - [x] Project scaffold
 - [x] Import raw wiki module snapshots as unverified inputs
 - [x] Strict Lua-table parser + tests (stdlib only)
@@ -326,6 +327,8 @@ Only the tier skill-selector modal gets a `.picker-modal` compact layout; the su
 - Optional-deck badge regression confirms the first section's aria-label is `战马配卡（可选）`, its heading group renders `战马配卡` immediately followed by one visible `.deck-optional-tag` reading `可选`, the selection count badge remains present, and the rest of the options/deck controls are unchanged.
 
 - Minimal-header regression confirms `.breeding-suggest-head` reads only `推荐卡片`: `#breeding-score-summary` and the helper sentence are absent. No target/weight/green/exclusion/shown/dedup diagnostic text is rendered initially or after toggling coverage decay; recommendation rows, decay helper, controls and notices still render and recalculate normally.
+
+- Site-icon regression confirms `web/index.html` links local PNG icons at `./assets/favicon-32.png` (32×32), `./assets/favicon-192.png` (192×192) and `./assets/apple-touch-icon.png` (180×180). All three are real RGBA PNGs derived from the supplied 500×500 artwork with LANCZOS resizing and are served from the same `web/assets/` tree as the other local assets.
 
 ## Planned next section (not implemented yet)
 
