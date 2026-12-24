@@ -1,0 +1,15 @@
+{
+  "file": "smw_skill_pages_details_raw.json",
+  "bytes": 985915,
+  "sha256": "444f3d051ca90cf347e3487a38954d571be8e8fb01eb5b9b37365532677d32aa",
+  "fetched_at_utc": "2026-12-24T10:02:03+00:00",
+  "query": "[[分类:技能]] details: 前置技能,可解锁技能,共需技能PT,冷却时间 inline limit5000",
+  "returned": 2250,
+  "meta": {
+    "hash": "70c538580c9ff65a656536a0690c11cf",
+    "count": 2250,
+    "offset": 0,
+    "source": "",
+    "time": "4.788976"
+  }
+}

@@ -313,7 +313,7 @@ function acquisitionForModal(sid, skills, cards, relations, trainees, characters
   </div></div>`;
 }
 
-async function openSkill(id, skills) {
+async function openSkillLegacy(id, skills) {
   const [allSkills, cards, relations, trainees, characters] = await Promise.all([load("skills.json"), load("support_cards.json"), load("relations.json"), load("trainees.json"), load("characters.json")]);
   const s = (skills || allSkills).find((x) => x.id === id);
   if (!s) return;
@@ -373,6 +373,7 @@ async function renderSkills() {
         ${icons.map((g) => `<button type="button" class="icon-filter ${st.icon === g.family ? "active" : ""}" data-skill-icon="${esc(g.family)}" aria-label="技能图标组 ${esc(g.family)}" aria-pressed="${st.icon === g.family}" title="图标组 ${esc(g.family)} · ${g.count} 个技能（${g.variants.size} 种原始变体）"><img src="assets/skills/${esc(g.rep)}.png" width="32" height="32" alt="" loading="lazy"></button>`).join("")}
       </div>
       ${SKILL_PROPERTY_ROWS.map((row) => `<div class="prop-row" role="group" aria-label="按${row.label}筛选">${row.values.map((value) => { const count = skills.filter((s) => s.properties[row.field].includes(value)).length; return `<button type="button" class="prop-btn ${st[row.key] === value ? "active" : ""}" data-prop-key="${row.key}" data-prop-value="${esc(value)}" title="${row.label}：${esc(value)} · ${count} 个技能">${esc(value)}</button>`; }).join("")}</div>`).join("")}
+      <div class="skill-clear-row"><button class="clear-btn" type="button" data-clear-skills>清除筛选</button></div>
     </section>
     <div id="skills-results"></div>`;
 
@@ -402,11 +403,15 @@ async function renderSkills() {
     });
     document.querySelectorAll("[data-prop-key]").forEach((b) => { const active = st[b.dataset.propKey] === b.dataset.propValue; b.classList.toggle("active", active); b.setAttribute("aria-pressed", active); });
     document.getElementById("skills-results").innerHTML = `
-      <div class="summary-row"><span>显示 <strong>${filtered.length}</strong> / ${skills.length} 个技能</span><button class="clear-btn" type="button" data-clear-skills>清除筛选</button></div>
+      <div class="summary-row"><span>显示 <strong>${filtered.length}</strong> / ${skills.length} 个技能</span></div>
       <div class="skill-tile-grid">${filtered.length ? filtered.map(buildSkillTile).join("") : emptyState("没有符合条件的技能。试试更短的关键词，或取消部分筛选。")}</div>`;
   }
   document.getElementById("skill-q").addEventListener("input", (e) => { st.q = e.target.value; draw(); });
   document.querySelector(".skill-browser").addEventListener("click", (e) => {
+    if (e.target.closest("[data-clear-skills]")) {
+      Object.assign(st, { q: "", group: "all", icon: "all", style: "all", distance: "all", ground: "all", phase: "all" });
+      document.getElementById("skill-q").value = ""; draw(); return;
+    }
     const g = e.target.closest("[data-skill-group]");
     if (g) { st.group = g.dataset.skillGroup; draw(); return; }
     const ic = e.target.closest("[data-skill-icon]");
@@ -424,6 +429,44 @@ async function renderSkills() {
     if (card) openSkill(card.dataset.skillId, skills);
   });
   draw();
+}
+
+async function openSkill(id, skills) {
+  const [allSkills, cards, relations, trainees, characters] = await Promise.all([load("skills.json"), load("support_cards.json"), load("relations.json"), load("trainees.json"), load("characters.json")]);
+  const s = (skills || allSkills).find((x) => x.id === id);
+  if (!s) return;
+  const info = s.display || {};
+  const triggerCode = s.effects.map((e) => [e.precondition, e.condition].filter((x) => x && String(x).trim()).join(" & ") || "—").join("\n");
+  const refChips = (items) => items.length ? `<div class="skill-ref-list">${items.map((r) => r.id ? `<button type="button" class="skill-ref-chip" data-skill-ref="${esc(r.id)}" title="查看 ${esc(r.name)}"><img src="assets/skills/${esc((allSkills.find((x) => x.id === r.id) || {}).icon_id || "")}.png" width="22" height="22" alt=""><span>${esc(r.name)}</span></button>` : `<span class="skill-ref-plain">${esc(r.name)}</span>`).join("")}</div>` : `<span class="muted-dash">—</span>`;
+  const rows = [
+    ["稀有度", esc(info.rarity_label || "—")],
+    ["条件限制", esc(info.condition_limit || "—")],
+    ["图标颜色", esc(info.icon_color || "—")],
+    ["技能描述", `<div class="skill-desc-table">${richText(s.description) || "—"}</div>`],
+    ["触发代码", `<code class="skill-code-table">${esc(triggerCode)}</code>`],
+    ["触发条件", richText(info.trigger_condition || "—")],
+    ["技能类型", richText(info.effect_type_text || "—")],
+    ["技能数值", richText(info.effect_value_text || "—")],
+    ["持续时间", richText(info.duration_text || "—")],
+    ["冷却时间", richText(info.cooldown_text || "—")],
+    ["技能消耗PT", s.pt === null ? `<span class="muted-dash">—</span>` : esc(s.pt)],
+    ["共需技能PT", esc(info.total_pt_text || "—")],
+    ["前置技能", refChips(info.prerequisites || [])],
+    ["可解锁技能", refChips(info.unlocks || [])],
+  ];
+  openModal(`
+    <div class="modal-head">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <div class="modal-title-with-icon"><img class="modal-skill-icon" src="${skillIcon(s)}" width="42" height="42" alt=""><h2>${esc(s.name)}</h2></div>
+    </div>
+    <div class="modal-body skill-detail-body">
+      <table class="skill-info-table"><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</tbody></table>
+      <h3>获取途径 · 按可得性排序</h3>
+      ${acquisitionForModal(s.id, allSkills, cards, relations, trainees, characters)}
+    </div>`);
+  modalRoot.querySelectorAll("[data-skill-ref]").forEach((btn) => btn.addEventListener("click", () => openSkill(btn.dataset.skillRef)));
+  modalRoot.querySelectorAll("[data-skill-card]").forEach((btn) => btn.addEventListener("click", () => openSupport(cards.find((c) => c.id === btn.dataset.skillCard), 0)));
+  modalRoot.querySelectorAll("[data-skill-uma]").forEach((btn) => btn.addEventListener("click", () => { const t = trainees.find((x) => x.id === btn.dataset.skillUma); if (t) openTrainee(t, characters); }));
 }
 
 /* -------------------------------------------------------------- supports */
@@ -464,8 +507,6 @@ function openSupport(card, grade = 0) {
         <div class="info-cell"><div class="k">稀有度</div><div class="v">${esc(card.rarity_label)}</div></div>
         <div class="info-cell"><div class="k">训练类型</div><div class="v">${esc(supportType(card))}</div></div>
         <div class="info-cell"><div class="k">支援角色</div><div class="v">${esc(card.chara_name || "—")}</div></div>
-        <div class="info-cell"><div class="k">command_id / 卡种类</div><div class="v">${card.command_id} / ${card.support_card_type}</div></div>
-        <div class="info-cell"><div class="k">固有加成 ID</div><div class="v">${esc(card.unique_effect_id || "无")}</div></div>
       </div>
       <h3>训练加成 · 按突破阶段计算</h3>
       <div class="tabs" role="tablist" aria-label="突破阶段">
@@ -567,7 +608,7 @@ function traineeTile(t) {
   </button>`;
 }
 
-function openTrainee(t, characters) {
+function openTraineeLegacy(t, characters) {
   const c = characters.find((x) => x.chara_id === t.chara_id) || {};
   const title = t.display_name || `未本地化记录 #${t.id}`;
   const growth = Object.entries(t.growth).filter(([, v]) => v).map(([k, v]) => `<span class="growth-pill">${GROWTH_LABELS[k]} ${v > 0 ? "+" : ""}${v}%</span>`).join("") || `<span class="growth-pill">无成长率加成</span>`;
@@ -599,6 +640,33 @@ function openTrainee(t, characters) {
       <h3>各稀有度基础属性</h3>
       <div class="table-scroll"><table class="data-table"><thead><tr><th>稀有度</th>${["速度", "耐力", "力量", "毅力", "智力"].map((x) => `<th>${x}</th>`).join("")}<th>技能组引用</th></tr></thead><tbody>${variants}</tbody></table></div>
       <div class="notice info">每个稀有度版本的技能组只有一条技能引用；上表最后一列按原样展示并尽力关联简体中文技能名。</div>
+    </div>`);
+  modalRoot.querySelectorAll("[data-trainee-skill]").forEach((btn) => btn.addEventListener("click", () => openSkill(btn.dataset.traineeSkill)));
+}
+
+async function openTrainee(t, characters) {
+  const [skills, relations] = await Promise.all([load("skills.json"), load("relations.json")]);
+  const byId = new Map(skills.map((s) => [s.id, s]));
+  const ownIds = [...new Set(t.rarity_variants.map((v) => v.skill_set_skill_id).filter((sid) => sid && byId.has(sid)))];
+  const own = ownIds.map((sid) => byId.get(sid));
+  const ownSet = new Set(ownIds);
+  const inherited = skills.filter((s) => s.rarity === 1 && s.category === 5 && s.unique_skill_id && ownSet.has(s.unique_skill_id));
+  const skillButton = (s, extraClass = "") => `<button type="button" class="tag link-tag uma-skill-btn ${extraClass}" data-trainee-skill="${esc(s.id)}" title="查看 ${esc(s.name)}"><img src="assets/skills/${esc(s.icon_id)}.png" width="22" height="22" alt=""><span>${esc(s.name)}</span><span class="rank">↗</span></button>`;
+  const rawLearnable = t.learnable_skills.map((entry) => {
+    const s = byId.get(entry.skill_id);
+    if (s) return `<button type="button" class="tag link-tag" data-trainee-skill="${esc(s.id)}" title="查看 ${esc(s.name)}">${esc(s.name)}<span class="rank">rank ${entry.need_rank} ↗</span></button>`;
+    return `<span class="tag missing" title="此 ID 不在当前简体中文技能详情表中">${esc(entry.name || `技能 #${entry.skill_id}`)}<span class="rank">rank ${entry.need_rank}</span></span>`;
+  }).join("");
+  openModal(`
+    <div class="modal-head">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <h2>${esc(t.chara_name || `赛马娘 #${t.chara_id}`)}</h2>
+    </div>
+    <div class="modal-body uma-detail-body">
+      <h3>可学习技能</h3>
+      ${own.length ? `<div class="uma-skill-highlight own"><div class="uma-skill-label"><span class="uma-badge own">固有</span><small>此赛马娘专属</small></div><div class="tag-list">${own.map((s) => skillButton(s, "own")).join("")}</div></div>` : ""}
+      ${inherited.length ? `<div class="uma-skill-highlight inherited"><div class="uma-skill-label"><span class="uma-badge inherited">继承固有</span><small>继承获得</small></div><div class="tag-list">${inherited.map((s) => skillButton(s, "inherited")).join("")}</div></div>` : ""}
+      <div class="uma-learnable-list"><div class="uma-skill-label"><span class="uma-badge learn">技能点可学习</span></div><div class="tag-list">${rawLearnable || `<span class="notice">没有记录</span>`}</div></div>
     </div>`);
   modalRoot.querySelectorAll("[data-trainee-skill]").forEach((btn) => btn.addEventListener("click", () => openSkill(btn.dataset.traineeSkill)));
 }
@@ -949,7 +1017,7 @@ async function renderRecommend() {
   recomputeCoverage();
 
   view.innerHTML = `
-    ${pageHead("配卡推荐 · 技能优先", "", `<div class="rec-head-actions"><span class="rec-weight-summary" id="rec-weight-summary"></span><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button></div>`)}
+    ${pageHead("養馬規劃", "", `<div class="rec-head-actions"><span class="rec-weight-summary" id="rec-weight-summary"></span><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button></div>`)}
     <div class="rec-workspace">
       <section class="rec-section" aria-label="目标技能 Tier List">
         <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目标技能 Tier List</h2></div><span class="rec-mini-help">点击技能名：标记已满足（绿）并查看如何获得</span></div>
@@ -1012,6 +1080,7 @@ async function renderRecommend() {
         <div class="filter-row" id="pick-skill-groups">${SKILL_GROUPS.map((g) => `<button type="button" class="filter-btn" data-pick-group="${g.id}">${esc(g.label)}</button>`).join("")}</div>
         <div class="icon-filter-row">${icons.map((g) => `<button type="button" class="icon-filter" data-pick-icon="${esc(g.family)}" aria-label="技能图标组 ${esc(g.family)}" title="图标组 ${esc(g.family)} · ${g.count} 个技能"><img src="assets/skills/${esc(g.rep)}.png" width="32" height="32" alt="" loading="lazy"></button>`).join("")}</div>
         ${SKILL_PROPERTY_ROWS.map((row) => `<div class="prop-row" role="group" aria-label="按${row.label}筛选">${row.values.map((value) => `<button type="button" class="prop-btn" data-pick-prop-key="${row.key}" data-pick-prop-value="${esc(value)}">${esc(value)}</button>`).join("")}</div>`).join("")}
+        <div class="skill-clear-row"><button type="button" class="clear-btn" data-pick-clear>清除筛选</button></div>
         <div class="summary-row"><span id="pick-skill-count"></span></div>
         <div id="pick-skill-grid" class="skill-tile-grid picker-grid"></div>
       </div>`);
@@ -1036,6 +1105,7 @@ async function renderRecommend() {
     }
     qEl.addEventListener("input", () => { local.q = qEl.value; draw(); });
     modalRoot.querySelector(".picker-body").addEventListener("click", (e) => {
+      if (e.target.closest("[data-pick-clear]")) { Object.assign(local, { q: "", group: "all", icon: "all", style: "all", distance: "all", ground: "all", phase: "all" }); qEl.value = ""; markButtons(); draw(); return; }
       const g = e.target.closest("[data-pick-group]"); if (g) { local.group = g.dataset.pickGroup; markButtons(); draw(); return; }
       const ic = e.target.closest("[data-pick-icon]"); if (ic) { local.icon = local.icon === ic.dataset.pickIcon ? "all" : ic.dataset.pickIcon; markButtons(); draw(); return; }
       const prop = e.target.closest("[data-pick-prop-key]"); if (prop) { const key = prop.dataset.pickPropKey; local[key] = local[key] === prop.dataset.pickPropValue ? "all" : prop.dataset.pickPropValue; markButtons(); draw(); return; }
@@ -1050,17 +1120,19 @@ async function renderRecommend() {
   // ---- 6-card planned deck picker: art-first multi-select, no one-by-one dialogs ----
   function openDeckPicker() {
     closeRecPopover();
-    const local = { q: "", rarity: "all", type: "all" };
+    const local = { q: "", rarity: "SSR", type: "all" };
     let draft = [...st.deck];
     const rarities = ["SSR", "SR", "R"];
     const typeCounts = {}; for (const c of cards) { const t = supportType(c); typeCounts[t] = (typeCounts[t] || 0) + 1; }
     const types = TYPE_ORDER.filter((t) => typeCounts[t]);
+    const sortedCards = [...cards].sort((a, b) => TYPE_ORDER.indexOf(supportType(a)) - TYPE_ORDER.indexOf(supportType(b)) || a.id.localeCompare(b.id));
     openModal(`
-      <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>选择战马配卡</h2><div class="modal-sub">一次选好最多 6 张支援卡 · 点击图片加入或移除 · 已选 <span id="deck-pick-count">${draft.length}/6</span></div></div>
-      <div class="modal-body picker-body">
+      <div class="picker-bare-head"><button class="picker-bare-close" data-close type="button" aria-label="关闭">×</button></div>
+      <div class="modal-body picker-body picker-body-bare">
         <label class="search-wrap">${searchIcon()}<span class="sr-only">搜索支援卡</span><input id="deck-pick-q" class="search-input" type="search" placeholder="搜索卡名、角色名或 ID，支持繁体/简体…" autocomplete="off"></label>
-        <div class="filter-row" id="deck-pick-rarities"><button type="button" class="filter-btn active" data-pick-rarity="all">全部</button>${rarities.map((r) => `<button type="button" class="filter-btn" data-pick-rarity="${r}">${r}</button>`).join("")}</div>
+        <div class="filter-row" id="deck-pick-rarities"><button type="button" class="filter-btn ${local.rarity === "all" ? "active" : ""}" data-pick-rarity="all">全部</button>${rarities.map((r) => `<button type="button" class="filter-btn ${local.rarity === r ? "active" : ""}" data-pick-rarity="${r}">${r}</button>`).join("")}</div>
         <div class="type-filter-row" id="deck-pick-types"><button type="button" class="type-filter type-filter-all active" data-pick-type="all" title="全部类型">全</button>${types.map((t) => `<button type="button" class="type-filter type-${TYPE_CLASS[t]}" data-pick-type="${esc(t)}" title="${esc(t)}">${esc(t.charAt(0))}</button>`).join("")}</div>
+        <div class="skill-clear-row"><button type="button" class="clear-btn" data-deck-filter-reset>重置筛选</button></div>
         <div class="summary-row"><span id="deck-pick-summary"></span><span id="deck-pick-hint" class="deck-pick-hint"></span></div>
         <div id="deck-pick-grid" class="support-portrait-grid picker-portrait-grid"></div>
         <div class="picker-footer"><span>已选 <strong id="deck-pick-count-bottom">${draft.length}</strong> / 6 张</span><div class="picker-footer-actions"><button type="button" class="clear-btn deck-reset-btn" id="deck-pick-reset" title="清空本次已选的全部卡片">重置选择</button><button type="button" class="btn-primary" id="deck-pick-confirm">完成配卡</button></div></div>
@@ -1068,13 +1140,12 @@ async function renderRecommend() {
     modalRoot.querySelector(".modal")?.classList.add("wide");
     const grid = document.getElementById("deck-pick-grid"), qEl = document.getElementById("deck-pick-q");
     function updateCounts() {
-      document.getElementById("deck-pick-count").textContent = `${draft.length}/6`;
       document.getElementById("deck-pick-count-bottom").textContent = String(draft.length);
       document.getElementById("deck-pick-hint").textContent = draft.length === 6 ? "已满 6 张；点击已选卡片可移除后更换" : `还可选择 ${6 - draft.length} 张`;
     }
     function draw() {
       const q = foldSearch(local.q);
-      const list = cards.filter((c) => {
+      const list = sortedCards.filter((c) => {
         if (local.rarity !== "all" && c.rarity_label !== local.rarity) return false;
         if (local.type !== "all" && supportType(c) !== local.type) return false;
         return !q || foldSearch(c.name).includes(q) || foldSearch(c.chara_name || "").includes(q) || c.id.includes(q);
@@ -1088,6 +1159,7 @@ async function renderRecommend() {
     }
     qEl.addEventListener("input", () => { local.q = qEl.value; draw(); });
     modalRoot.querySelector(".picker-body").addEventListener("click", (e) => {
+      if (e.target.closest("[data-deck-filter-reset]")) { local.q = ""; local.rarity = "SSR"; local.type = "all"; qEl.value = ""; document.querySelectorAll("[data-pick-rarity]").forEach((b) => b.classList.toggle("active", b.dataset.pickRarity === "SSR")); document.querySelectorAll("[data-pick-type]").forEach((b) => b.classList.toggle("active", b.dataset.pickType === "all")); draw(); return; }
       const r = e.target.closest("[data-pick-rarity]"); if (r) { local.rarity = r.dataset.pickRarity; document.querySelectorAll("[data-pick-rarity]").forEach((b) => b.classList.toggle("active", b === r)); draw(); return; }
       const t = e.target.closest("[data-pick-type]"); if (t) { local.type = local.type === t.dataset.pickType ? "all" : t.dataset.pickType; document.querySelectorAll("[data-pick-type]").forEach((b) => b.classList.toggle("active", b.dataset.pickType === local.type)); draw(); return; }
       if (e.target.closest("#deck-pick-reset")) { draft = []; draw(); return; }

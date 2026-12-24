@@ -27,7 +27,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.4.0")
+        self.assertEqual(self.manifest["schema_version"], "0.5.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -99,6 +99,37 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(counts["草地"], 6)
         self.assertEqual(counts["泥地"], 57)
         self.assertEqual(counts["最终直线"], 84)
+
+    def test_human_readable_skill_table_fields(self):
+        center = self.by_skill["201382"]
+        d = center["display"]
+        self.assertEqual(d["rarity_label"], "普通")
+        self.assertEqual(d["condition_limit"], "居中")
+        self.assertEqual(d["icon_color"], "黄色")
+        self.assertEqual(d["trigger_condition"], "居中，直线")
+        self.assertEqual(d["effect_type_text"], "速度")
+        self.assertEqual(d["effect_value_text"], "0.15")
+        self.assertEqual(d["duration_text"], "3")
+        self.assertEqual(d["cooldown_text"], "500")
+        self.assertEqual(d["total_pt_text"], "130")
+        self.assertEqual(d["unlocks"], [{"id": "201381", "name": "居中直线◎"}])
+        self.assertEqual(center["pt"], 130)
+        # Unlock chain: ○ -> ◎ -> gold; SC names are joined by raw skill-page Japanese name.
+        strong = self.by_skill["201381"]["display"]
+        self.assertEqual(strong["prerequisites"], [{"id": "201382", "name": "居中直线○"}])
+        self.assertEqual(strong["unlocks"], [{"id": "201383", "name": "锐脚一闪"}])
+        self.assertEqual(strong["total_pt_text"], "270")
+        gold = self.by_skill["201383"]["display"]
+        self.assertEqual(gold["prerequisites"], [{"id": "201381", "name": "居中直线◎"}])
+        self.assertEqual(gold["rarity_label"], "传说")
+        # Curved-ace example from UI review: no technical ids needed for the table.
+        curve = self.by_skill["200332"]["display"]
+        self.assertEqual((curve["rarity_label"], curve["condition_limit"], curve["trigger_condition"]), ("普通", "通用", "弯道"))
+        self.assertEqual(curve["effect_value_text"], "0.15")
+        self.assertEqual(curve["cooldown_text"], "30")
+        # Evaluation rows are deliberately not part of canonical data.
+        self.assertNotIn("评价分", d)
+        self.assertNotIn("PT评价比", d)
 
     def test_support_card_30002_effects(self):
         card = self.by_support["30002"]
@@ -192,6 +223,11 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(sp["rarity_variants"][0]["rarity"], 3)
         self.assertEqual(sp["rarity_variants"][0]["skill_set_skill_id"], "100011")
         self.assertEqual(len(sp["learnable_skills"]), 9)
+        fallback = {x["skill_id"]: x for x in sp["learnable_skills"]}
+        self.assertEqual(fallback["204262"]["name"], "星辉")
+        self.assertFalse(fallback["204262"]["in_sc_skill_table"])
+        self.assertEqual(fallback["204111"]["name"], "行云流水")
+        self.assertTrue(fallback["200512"]["in_sc_skill_table"])
         unnamed = [x for x in self.trainees if not x["has_cn_costume_name"]]
         self.assertEqual(len(unnamed), 117)
         self.assertTrue(all(x["costume_name"] is None for x in unnamed))

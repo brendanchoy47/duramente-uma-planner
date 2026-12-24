@@ -403,6 +403,46 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* Compact skill table (screenshot-style, no technical/evaluation rows) */
+.skill-detail-body { padding-top: 17px; }
+.skill-info-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; border: 1px solid #d6e3d1; border-radius: 10px; overflow: hidden; }
+.skill-info-table th { width: 108px; text-align: left; vertical-align: top; padding: 7px 11px; background: #e8f4e3; color: #395f39; font-weight: 700; white-space: nowrap; border-bottom: 1px dashed #d2dfcf; line-height: 1.65; }
+.skill-info-table td { padding: 7px 11px; color: #2f3d38; vertical-align: top; border-bottom: 1px dashed #dde4d9; line-height: 1.7; overflow-wrap: anywhere; }
+.skill-info-table tr:last-child th, .skill-info-table tr:last-child td { border-bottom: 0; }
+.skill-desc-table { line-height: 1.8; }
+.skill-code-table { font: 12px/1.65 ui-monospace, "Cascadia Mono", Consolas, monospace; color: #364842; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; padding: 0; }
+.muted-dash { color: #999588; }
+.skill-ref-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-ref-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #cfc9df; border-radius: 7px; background: linear-gradient(#f4f1fa, #e8e3f2); color: #47426a; font-size: 12px; font-weight: 700; line-height: 1.4; padding: 2px 8px 2px 3px; cursor: pointer; }
+.skill-ref-chip img { width: 22px; height: 22px; border-radius: 4px; display: block; }
+.skill-ref-chip:hover { border-color: #e0a637; background: linear-gradient(#fff6d9, #ffe8a8); color: #5c3b00; }
+.skill-ref-plain { font-size: 12px; }
+.skill-clear-row { display: flex; justify-content: flex-start; margin-top: 8px; }
+.skill-clear-row .clear-btn { padding: 2px 5px; }
+
+/* Bare card picker: no title/instruction block */
+.picker-bare-head { display: flex; justify-content: flex-end; padding: 8px 10px 0; background: var(--surface); position: sticky; top: 0; z-index: 4; }
+.picker-bare-close { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #d9d1bf; background: #f6f3eb; color: #5f5a50; font-size: 18px; line-height: 1; display: grid; place-items: center; padding: 0; }
+.picker-bare-close:hover { background: #ece6d9; }
+.picker-body-bare { padding-top: 4px; }
+
+/* Uma detail: only learnable skills, with own/inherited uniques highlighted */
+.uma-detail-body { padding-top: 17px; }
+.uma-skill-highlight { border-radius: 12px; padding: 9px 11px 11px; margin-bottom: 9px; border: 1px solid; }
+.uma-skill-highlight.own { background: #fff8e3; border-color: #eccb80; }
+.uma-skill-highlight.inherited { background: #eef5ff; border-color: #b7cfee; }
+.uma-skill-label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.uma-skill-label small { color: #7e7b70; font-size: 10.5px; }
+.uma-badge { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.65; padding: 0 8px; border-radius: 6px; }
+.uma-badge.own { background: #e3a92f; color: #442a00; box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.uma-badge.inherited { background: #3e7bc5; color: #fff; }
+.uma-badge.learn { background: var(--teal-soft); color: var(--brand); }
+.uma-skill-btn { display: inline-flex; align-items: center; gap: 5px; }
+.uma-skill-btn img { width: 22px; height: 22px; border-radius: 4px; display: block; }
+.uma-skill-btn.own { background: #fffdf8; border-color: #e6c572; color: #684500; font-weight: 700; }
+.uma-skill-btn.inherited { background: #f9fcff; border-color: #a9c7eb; color: #1e5b9d; font-weight: 700; }
+.uma-learnable-list { margin-top: 2px; }
+
 /* Compact practical overrides */
 .page-head { margin: 0 0 12px; }
 .page-head h1 { font-size: 24px; }

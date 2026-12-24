@@ -1,0 +1,15 @@
+{
+  "file": "smw_skill_pages_raw.json",
+  "bytes": 2118355,
+  "sha256": "2c9180ee0003e0c2c28f5d2585e1cd68fc1a8845fe7698306f172dfe58ea0ac7",
+  "fetched_at_utc": "2026-12-24T10:01:18+00:00",
+  "query": "[[分类:技能]] with human-readable properties, inline |limit=5000",
+  "returned": 2250,
+  "meta": {
+    "hash": "f43a88e8495584729d296f19af7eb780",
+    "count": 2250,
+    "offset": 0,
+    "source": "",
+    "time": "8.583514"
+  }
+}

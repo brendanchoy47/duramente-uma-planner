@@ -22,7 +22,7 @@ from .support_effects import (
     TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
 )
 
-SCHEMA_VERSION = "0.4.0"
+SCHEMA_VERSION = "0.5.0"
 DATA_DIR = ROOT / "data"
 
 
@@ -161,6 +161,61 @@ def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "with_pt_cost": sum(1 for s in skills if s["pt"] is not None),
         "without_pt_cost": sum(1 for s in skills if s["pt"] is None),
     }
+    # Human-readable page facts from the same BWIKI SMW snapshot. Canonical SC
+    # names/descriptions/costs remain from sk_cn + PT table; these facts only
+    # populate the user-facing skill table.
+    facts: dict[str, dict[str, list[str]]] = {}
+    jp_name_to_id: dict[str, str] = {}
+    for filename in ("smw_skill_pages_raw.json", "smw_skill_pages_details_raw.json"):
+        raw = json.loads((FRESH_DIR / filename).read_text(encoding="utf-8"))
+        for item in raw["query"]["results"].values():
+            p = item.get("printouts", {})
+            ids = _pv(p.get("ID"))
+            if not ids:
+                continue
+            sid = str(ids[0])
+            rec = facts.setdefault(sid, {})
+            for key, values in p.items():
+                vals = [str(x) for x in _pv(values) if str(x) != ""]
+                if vals and not rec.get(key):
+                    rec[key] = vals
+            jp_names = _pv(p.get("技能名"))
+            if jp_names:
+                jp_name_to_id[str(jp_names[0])] = sid
+    canonical_by_id = {s["id"]: s for s in skills}
+    sc_terms = {"逃马": "领跑", "先行": "跟前", "差行": "居中", "追马": "后追"}
+
+    def localize_terms(text: str) -> str:
+        for old, new in sc_terms.items():
+            text = text.replace(old, new)
+        return text
+
+    def first(rec: dict[str, list[str]], key: str) -> str | None:
+        values = rec.get(key)
+        return localize_terms(values[0]) if values else None
+
+    def resolve_names(names: list[str]) -> list[dict[str, str | None]]:
+        out = []
+        for name in names:
+            rid = jp_name_to_id.get(name)
+            out.append({"id": rid, "name": canonical_by_id[rid]["name"] if rid in canonical_by_id else localize_terms(name)})
+        return out
+
+    for s in skills:
+        rec = facts.get(s["id"], {})
+        s["display"] = {
+            "rarity_label": first(rec, "稀有度"),
+            "condition_limit": first(rec, "条件限制"),
+            "icon_color": first(rec, "图标颜色"),
+            "trigger_condition": first(rec, "触发条件"),
+            "effect_type_text": first(rec, "技能类型"),
+            "effect_value_text": first(rec, "技能数值"),
+            "duration_text": first(rec, "持续时间"),
+            "cooldown_text": first(rec, "冷却时间"),
+            "total_pt_text": first(rec, "共需技能PT"),
+            "prerequisites": resolve_names(rec.get("前置技能", [])),
+            "unlocks": resolve_names(rec.get("可解锁技能", [])),
+        }
     return skills, summary
 
 
@@ -172,6 +227,14 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
     available_rows = table_rows(db, "available_skill_set")
     skill_sets = {str(r["id"]): r for r in table_rows(load_data("skill_sets"), "skill_set")}
     skill_by_id = {s["id"]: s for s in skills}
+    wiki_skill_names: dict[str, str] = {}
+    for filename in ("smw_skill_pages_raw.json",):
+        raw = json.loads((FRESH_DIR / filename).read_text(encoding="utf-8"))
+        for item in raw["query"]["results"].values():
+            p = item.get("printouts", {})
+            ids, cn = _pv(p.get("ID")), _pv(p.get("中文名"))
+            if ids and cn and str(ids[0]) not in wiki_skill_names:
+                wiki_skill_names[str(ids[0])] = str(cn[0]).replace("<br>", " ").strip()
 
     chara_names = _text_map(text, "text_data_6")
     costume_names = _text_map(text, "text_data_5")
@@ -186,7 +249,8 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
         sid = str(r["skill_id"])
         avail_by_set[str(r["available_skill_set_id"])].append({
             "skill_id": sid,
-            "name": skill_by_id[sid]["name"] if sid in skill_by_id else None,
+            "name": skill_by_id[sid]["name"] if sid in skill_by_id else wiki_skill_names.get(sid),
+            "in_sc_skill_table": sid in skill_by_id,
             "need_rank": _int(r["need_rank"]),
         })
     for vals in avail_by_set.values():
@@ -267,6 +331,7 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
         "rarity_variants": sum(len(t["rarity_variants"]) for t in trainees),
         "trainees_with_learnable_skills": sum(1 for t in trainees if t["learnable_skills"]),
         "learnable_refs_without_cn_name": sum(1 for t in trainees for x in t["learnable_skills"] if x["name"] is None),
+        "learnable_refs_not_in_sc_table": sum(1 for t in trainees for x in t["learnable_skills"] if not x["in_sc_skill_table"]),
         "rarity_variants_without_cn_featured_skill_name": sum(1 for t in trainees for v in t["rarity_variants"] if v["skill_set_skill_id"] and v["skill_set_skill_name"] is None),
     }
     return trainees, characters, summary

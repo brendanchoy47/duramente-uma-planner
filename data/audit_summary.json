@@ -13,7 +13,8 @@
     "trainees_without_cn_costume_name": 117,
     "rarity_variants": 859,
     "trainees_with_learnable_skills": 276,
-    "learnable_refs_without_cn_name": 378,
+    "learnable_refs_without_cn_name": 0,
+    "learnable_refs_not_in_sc_table": 378,
     "rarity_variants_without_cn_featured_skill_name": 353
   },
   "support_cards": {

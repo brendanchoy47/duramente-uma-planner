@@ -27,6 +27,9 @@ parser.
 - [x] Clickable skill acquisition info in skill/card/trainee dialogs and a tier-list + planned-deck recommender
 - [x] Structured skill properties (style / distance / ground / race phase) derived from raw activation codes
 - [x] Redundant icon variants collapsed to 39 icon families in filter buttons (tile art still uses exact icon)
+- [x] Compact screenshot-style skill table from human-readable BWIKI skill properties (no evaluation/technical rows)
+- [x] Card picker defaults to SSR, category-sorted, with filter reset and selection reset; Uma detail reduced to highlighted learnable/unique skills
+- [x] 養馬規劃 is the first nav item and default homepage
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
@@ -170,11 +173,22 @@ is never rewritten; only the query/haystack comparison is folded. Examples that
 work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別周 → 特别周`,
 `不遺餘力 → 不遗余力`.
 
+## Compact detail dialogs (schema 0.5.0)
+
+- **Skill table:** `data/skills.json` now carries `display` facts joined from two public BWIKI SMW skill queries (`smw_skill_pages_raw.json`, `smw_skill_pages_details_raw.json`): rarity label, condition limit, icon colour, human-readable trigger/effect/duration/cooldown, total PT, and prerequisite/unlock skill names. Japanese prerequisite names are mapped back to canonical skill IDs; four Carnival-only rows missing from the wiki query fall back to em dashes.
+- The skill dialog is a 14-row table matching the reference: 稀有度, 条件限制, 图标颜色, 技能描述, 触发代码, 触发条件, 技能类型, 技能数值, 持续时间, 冷却时间, 技能消耗PT, 共需技能PT, 前置技能, 可解锁技能. **评价分 and PT评价比 are excluded.** Technical codes, EXP/icon IDs, group IDs, raw rarity/category and evaluation rows are removed from the dialog. Prerequisite/unlock chips are clickable. Acquisition sources remain below the table.
+- Canonical SC name/description/cost stay authoritative; wiki labels are display metadata and may use wiki wording. For example, 居中直线◎ shows prerequisite 居中直线○, unlock 锐脚一闪, cooldown 500, total PT 270.
+- **Skill page / selector:** 清除筛选 sits on the left below the final property-button row and resets search, class, icon-family and all property filters.
+- **Card selector:** default rarity **SSR** (185 cards), grouped by 速度 → 耐力 → 力量 → 毅力 → 智力 → 友人 → 团队, then ID. The title/instruction header is removed. **重置筛选** below the rarity/type buttons restores SSR + all types + empty search; **重置选择** in the footer clears pending card picks.
+- **Uma detail:** only 可学习技能 remains. 固有 and 继承固有 are highlighted blocks with clickable skill links; other learnable skills follow. Learnable IDs outside the SC skill table get their wiki Chinese name (e.g. 星辉, 行云流水) without dead links. Costume, CV, birthday, height, rarity, taglines, biographies, growth rates and rarity-stat tables were removed from this dialog.
+- Support-card dialog also drops raw command/card-kind/unique-effect IDs; its planner-relevant effects and clickable skills remain.
+
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds (schema **0.4.0**); all **30 Python tests pass**, including skill-property assertions, PNG integrity and T2S mapping.
+- Fresh rebuild succeeds (schema **0.5.0**); all **31 Python tests pass**, including skill-property/display-fact assertions, PNG integrity and T2S mapping.
+- Latest jsdom regression confirms: 養馬規劃 is first and default; 清除筛选 is left-below property buttons and resets; skill dialog has exactly the 14 requested rows with expected 居中直线◎ values and no evaluation/technical rows; card picker defaults SSR185 and is category sorted; filter reset returns SSR; selection reset works; Uma detail keeps/highlights only requested skill information.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next sections (not implemented yet)
