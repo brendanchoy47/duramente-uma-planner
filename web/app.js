@@ -15,7 +15,7 @@ const ui = {
 };
 const REC_KEY = "umaplanner.recommend.v2";
 function defaultRecState() {
-  return { tiers: { T0: [], T1: [], T2: [] }, deck: [], done: [], settings: { eventChancePct: 20, hintsPerRun: 2 } };
+  return { tiers: { T0: [], T1: [], T2: [] }, deck: [], breedingDeck: [], done: [], settings: { eventChancePct: 20, hintsPerRun: 2, weights: { T0: 1, T1: 0.5, T2: 0.25 } } };
 }
 function loadRecState() {
   const fallback = defaultRecState();
@@ -26,10 +26,12 @@ function loadRecState() {
     return {
       tiers: { T0: Array.isArray(parsed.tiers?.T0) ? parsed.tiers.T0 : [], T1: Array.isArray(parsed.tiers?.T1) ? parsed.tiers.T1 : [], T2: Array.isArray(parsed.tiers?.T2) ? parsed.tiers.T2 : [] },
       deck: Array.isArray(parsed.deck) ? parsed.deck.slice(0, 6) : [],
+      breedingDeck: Array.isArray(parsed.breedingDeck) ? parsed.breedingDeck.slice(0, 6) : [],
       done: Array.isArray(parsed.done) ? parsed.done : [],
       settings: {
         eventChancePct: Number.isFinite(Number(s.eventChancePct)) ? Math.min(100, Math.max(0, Number(s.eventChancePct))) : 20,
         hintsPerRun: Number.isFinite(Number(s.hintsPerRun)) ? Math.min(20, Math.max(0, Math.round(Number(s.hintsPerRun)))) : 2,
+        weights: { T0: Number.isFinite(Number(s.weights?.T0)) ? Math.min(10, Math.max(0, Number(s.weights.T0))) : 1, T1: Number.isFinite(Number(s.weights?.T1)) ? Math.min(10, Math.max(0, Number(s.weights.T1))) : 0.5, T2: Number.isFinite(Number(s.weights?.T2)) ? Math.min(10, Math.max(0, Number(s.weights.T2))) : 0.25 },
       },
     };
   } catch { return fallback; }
@@ -358,10 +360,7 @@ function acquisitionForModal(sid, skills, cards, relations, trainees, characters
   const rarityRank = { SSR: 3, SR: 2, R: 1 };
   const ranked = (relations.skill_to_cards[sid] || []).map((relCard) => {
     const card = cardById.get(relCard.card_id); if (!card) return null;
-    const training = relCard.sources.includes("training"), event = relCard.sources.includes("event");
-    const pool = card.training_skills.length;
-    const hintScore = training && pool > 0 && hints > 0 ? 1 - Math.pow(1 - 1 / pool, hints) : 0, eventScore = event ? evChance : 0;
-    return { card, training, event, pool, hintScore, eventScore, total: 1 - (1 - hintScore) * (1 - eventScore) };
+    return { card, ...cardAccessibility(card, relCard.sources, weights) };
   }).filter(Boolean).sort((a, b) => b.total - a.total || b.eventScore - a.eventScore || b.hintScore - a.hintScore || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || a.card.id.localeCompare(b.card.id));
   const uma = featured.length || learnable.length ? `<div class="obtain-uma">
       ${featured.length ? `<div class="obtain-uma-row" data-uma-kind="featured"><div class="obtain-uma-icons">${featured.map((t) => umaSourceButton(t, "data-skill-uma")).join("")}</div></div>` : ""}
@@ -561,6 +560,14 @@ function typeIcon(type, extraClass = "") {
   const key = TYPE_CLASS[type];
   if (!key) return esc(String(type || "").charAt(0));
   return `<img class="ui-type-icon ${extraClass}" src="assets/ui/card-type-${key}.png" width="24" height="24" alt="${esc(type)}" title="${esc(type)}">`;
+}
+
+function cardAccessibility(card, sources, settings) {
+  const training = sources.includes("training"), event = sources.includes("event");
+  const pool = card.training_skills.length, hints = settings.hintsPerRun, evChance = settings.eventChancePct / 100;
+  const hintScore = training && pool > 0 && hints > 0 ? 1 - Math.pow(1 - 1 / pool, hints) : 0;
+  const eventScore = event ? evChance : 0;
+  return { training, event, pool, hintScore, eventScore, total: 1 - (1 - hintScore) * (1 - eventScore) };
 }
 
 function indexUmaPortraits(trainees, info) {
@@ -1156,6 +1163,7 @@ async function renderRecommend() {
     st.tiers[tier.id] = st.tiers[tier.id].filter((sid) => { if (!skillById.has(sid) || seenTier.has(sid)) return false; seenTier.add(sid); return true; });
   }
   st.deck = [...new Set(st.deck)].filter((cid) => cardById.has(cid)).slice(0, 6);
+  st.breedingDeck = [...new Set(st.breedingDeck)].filter((cid) => cardById.has(cid)).slice(0, 6);
   st.done = [...new Set(st.done)].filter((sid) => skillById.has(sid));
   saveRecState();
 
@@ -1183,11 +1191,20 @@ let dragSkillId = null;
         <div class="rec-section-head"><div><span class="rec-step">2</span><h2>战马配卡</h2><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
         <div id="rec-deck-slots" class="deck-slots"></div>
       </section>
+      <section class="rec-section breeding-plan" aria-label="種馬配卡">
+        <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
+        <div id="rec-breeding-slots" class="deck-slots"></div>
+        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按目标技能的加权可及性由高到低 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
+        <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
+        <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
+      </section>
     </div>
     <div id="rec-popover" class="rec-popover" role="dialog" aria-label="技能获取途径" hidden></div>`;
 
   function drawWeights() {
-    document.getElementById("rec-weight-summary").textContent = `事件 ${st.settings.eventChancePct}% · 每局 ${st.settings.hintsPerRun} 次启发`;
+    const w = st.settings.weights;
+    document.getElementById("rec-weight-summary").textContent = `T0 ${w.T0} · T1 ${w.T1} · T2 ${w.T2} ｜ 事件 ${st.settings.eventChancePct}% · 每局 ${st.settings.hintsPerRun} 次启发`;
+    drawBreedingSuggestions();
   }
   function drawDeck() {
     document.getElementById("rec-deck-count").textContent = `${st.deck.length} / 6`;
@@ -1201,6 +1218,72 @@ let dragSkillId = null;
     }
     document.getElementById("rec-deck-slots").innerHTML = slots.join("");
   }
+  function drawBreedingDeck() {
+    document.getElementById("rec-breeding-count").textContent = `${st.breedingDeck.length} / 6`;
+    document.getElementById("rec-breeding-open").textContent = st.breedingDeck.length ? (st.breedingDeck.length === 6 ? "更换配卡" : "继续选择") : "选择配卡";
+    document.getElementById("rec-breeding-clear").style.visibility = st.breedingDeck.length ? "visible" : "hidden";
+    const slots = [];
+    for (let i = 0; i < 6; i++) {
+      const c = cardById.get(st.breedingDeck[i]);
+      if (c) slots.push(`<div class="deck-slot filled"><button type="button" class="deck-art" data-breeding-open="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(supportType(c))}"><img src="assets/support/${esc(c.id)}.png" width="72" height="96" alt="${esc(c.name)}" loading="lazy"><span class="deck-index">${i + 1}</span></button><div class="deck-name" title="${esc(c.name)}">${esc(c.name)}</div><button type="button" class="deck-remove" data-breeding-remove="${esc(c.id)}" aria-label="移除 ${esc(c.name)}">×</button></div>`);
+      else slots.push(`<button type="button" class="deck-slot empty" data-breeding-add="1" title="选择配卡"><span>＋</span><small>${i + 1}</small></button>`);
+    }
+    document.getElementById("rec-breeding-slots").innerHTML = slots.join("");
+  }
+
+  // Exact weighted aggregation over all support cards. For each desired skill
+  // s in tier t, p(card,s) is the same per-run accessibility estimate used in
+  // "how to obtain". Normalize by total skill weight so scores are 0..1.
+  function breedingSuggestions() {
+    const targets = [];
+    for (const tier of REC_TIERS) {
+      const weight = Number(st.settings.weights[tier.id]) || 0;
+      if (weight <= 0) continue;
+      for (const sid of st.tiers[tier.id]) {
+        const skill = skillById.get(sid);
+        if (skill) targets.push({ sid, skill, tier: tier.id, weight });
+      }
+    }
+    const totalWeight = targets.reduce((sum, x) => sum + x.weight, 0);
+    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets };
+    const byCard = new Map();
+    for (const target of targets) {
+      for (const rel of relations.skill_to_cards[target.sid] || []) {
+        const card = cardById.get(rel.card_id);
+        if (!card) continue;
+        const access = cardAccessibility(card, rel.sources, st.settings);
+        if (access.total <= 0) continue;
+        if (!byCard.has(card.id)) byCard.set(card.id, { card, rawScore: 0, covered: 0, tiers: { T0: 0, T1: 0, T2: 0 }, contributions: [] });
+        const item = byCard.get(card.id);
+        const contribution = target.weight * access.total;
+        item.rawScore += contribution; item.covered += 1; item.tiers[target.tier] += 1;
+        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, probability: access.total, contribution });
+      }
+    }
+    const rarityRank = { SSR: 3, SR: 2, R: 1 };
+    const items = [...byCard.values()].map((item) => ({ ...item, score: item.rawScore / totalWeight })).sort((a, b) => b.score - a.score || b.covered - a.covered || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || (CARD_TYPE_RANK[supportType(a.card)] ?? 99) - (CARD_TYPE_RANK[supportType(b.card)] ?? 99) || a.card.id.localeCompare(b.card.id));
+    return { items, totalWeight, targets };
+  }
+
+  function drawBreedingSuggestions(message = "") {
+    const { items, totalWeight, targets } = breedingSuggestions();
+    const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
+    summary.textContent = targets.length ? `${targets.length} 项目标 · 权重合计 ${Number(totalWeight.toFixed(3))}` : "";
+    if (message) notice.textContent = message;
+    else if (!targets.length) notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
+    else if (totalWeight <= 0) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
+    else if (!items.length) notice.textContent = "当前目标技能没有可计算的支援卡来源。";
+    else notice.textContent = "";
+    if (!items.length) { list.innerHTML = ""; return; }
+    list.innerHTML = items.map((item, i) => {
+      const c = item.card, type = supportType(c), selected = st.breedingDeck.includes(c.id);
+      const hitText = REC_TIERS.filter((t) => item.tiers[t.id]).map((t) => `${t.id}×${item.tiers[t.id]}`).join(" · ");
+      const detail = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier)).map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}`).join("\n");
+      const pct = Math.max(0, Math.min(100, item.score * 100));
+      return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><small>命中 ${hitText}</small></span><span class="breeding-score"><b>${(item.score * 100).toFixed(1)}%</b><i><em style="width:${pct.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
+    }).join("");
+  }
+
   function drawTiers() {
     recomputeCoverage();
     const wrap = document.getElementById("rec-tiers");
@@ -1211,6 +1294,7 @@ let dragSkillId = null;
       }).join("");
       return `<div class="tier-row tier-${tier.tone}" data-tier-drop="${tier.id}"><div class="tier-label"><div class="tier-title-line"><strong>${tier.title}</strong><button type="button" class="tier-add-btn" data-tier-add="${tier.id}" title="添加技能到 ${tier.title}" aria-label="添加技能到 ${tier.title}">＋</button></div><small>${tier.sub}</small></div><div class="tier-skills">${chips || `<span class="tier-empty">还没有技能</span>`}</div></div>`;
     }).join("");
+    drawBreedingSuggestions();
   }
   function refreshTierColors() {
     // Update only tone outlines/pressed state in place.
@@ -1327,10 +1411,10 @@ let dragSkillId = null;
   }
 
   // ---- 6-card planned deck picker: art-first multi-select, no one-by-one dialogs ----
-  function openDeckPicker() {
+  function openDeckPicker(targetKey = "deck") {
     closeRecPopover();
     const local = { q: "", rarity: "SSR", type: "all" };
-    let draft = [...st.deck];
+    let draft = [...st[targetKey]];
     const rarities = ["SSR", "SR", "R"];
     const typeCounts = {}; for (const c of cards) { const t = supportType(c); typeCounts[t] = (typeCounts[t] || 0) + 1; }
     const types = TYPE_ORDER.filter((t) => typeCounts[t]);
@@ -1379,7 +1463,7 @@ let dragSkillId = null;
         else draft.push(cid);
         draw(); return;
       }
-      if (e.target.closest("#deck-pick-confirm")) { st.deck = [...draft]; saveRecState(); closeModal(); drawDeck(); drawTiers(); }
+      if (e.target.closest("#deck-pick-confirm")) { st[targetKey] = [...draft]; saveRecState(); closeModal(); if (targetKey === "breedingDeck") drawBreedingDeck(); else drawDeck(); drawTiers(); }
     });
     draw();
   }
@@ -1389,19 +1473,24 @@ let dragSkillId = null;
     closeRecPopover();
     const s = st.settings;
     openModal(`
-      <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>${gearIcon()} 高级设置 · 获取权重</h2><div class="modal-sub">仅影响“如何获得技能”的可得性排序，不改变红/蓝/绿状态</div></div>
+      <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>${gearIcon()} 高级设置 · 概率与目标权重</h2><div class="modal-sub">用于技能可得性估算与種馬配卡推荐，不改变红/蓝/绿状态</div></div>
       <div class="modal-body settings-body">
         <label class="setting-row"><div><strong>事件触发概率</strong><small>支援卡事件技能命中一次的估计概率；若该技能列在事件技能中，按此概率计入。</small></div><div class="setting-input"><input id="set-event-chance" type="number" min="0" max="100" step="1" value="${esc(s.eventChancePct)}"><span>%</span></div></label>
         <label class="setting-row"><div><strong>每局训练启发次数</strong><small>每局从一张卡的训练技能池中抽到的 hint 总次数（整数）。假设每次等概率、独立地从该卡训练技能池中抽取。</small></div><div class="setting-input"><input id="set-hints-per-run" type="number" min="0" max="20" step="1" value="${esc(s.hintsPerRun)}"><span>次/局</span></div></label>
-        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br>赛马娘来源始终排在最前。这是基于独立、等概率假设的估算。</div>
-        <div class="settings-actions"><button type="button" class="clear-btn" id="set-defaults">恢复默认（20% · 2 次）</button><button type="button" class="btn-primary" id="set-save">保存设置</button></div>
+        <div class="settings-subhead"><strong>目标技能权重</strong><small>用于第 3 节「種馬配卡」的加权推荐；可设 0 忽略该档，权重是相对值。</small></div>
+        <div class="weight-inputs">${REC_TIERS.map((tier) => `<label class="weight-input"><span>${tier.id} <small>${tier.sub}</small></span><span><input id="set-weight-${tier.id}" type="number" min="0" max="10" step="0.05" value="${esc(s.weights[tier.id])}"></span></label>`).join("")}</div>
+        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 该卡对该技能的可得性）÷ 所有已设目标的权重之和<br>得分范围 0–1，按总分从高到低排序。</div>
+        <div class="settings-actions"><button type="button" class="clear-btn" id="set-defaults">恢复默认值</button><button type="button" class="btn-primary" id="set-save">保存设置</button></div>
       </div>`);
     const ev = document.getElementById("set-event-chance"), hi = document.getElementById("set-hints-per-run");
-    document.getElementById("set-defaults").addEventListener("click", () => { ev.value = "20"; hi.value = "2"; });
+    const weightInputs = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, document.getElementById(`set-weight-${tier.id}`)]));
+    document.getElementById("set-defaults").addEventListener("click", () => { ev.value = "20"; hi.value = "2"; weightInputs.T0.value = "1"; weightInputs.T1.value = "0.5"; weightInputs.T2.value = "0.25"; });
     document.getElementById("set-save").addEventListener("click", () => {
       const e = Number(ev.value), h = Number(hi.value);
-      if (!Number.isFinite(e) || e < 0 || e > 100 || !Number.isInteger(h) || h < 0 || h > 20) { ev.closest(".modal-body").querySelector(".settings-actions").insertAdjacentHTML("beforebegin", `<div class="notice danger">请输入事件概率 0–100%，每局启发次数为 0–20 的整数。</div>`); return; }
-      s.eventChancePct = Math.round(e * 10) / 10; s.hintsPerRun = h; saveRecState(); closeModal(); drawWeights();
+      const weights = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, Number(weightInputs[tier.id].value)]));
+      const badWeight = Object.values(weights).some((w) => !Number.isFinite(w) || w < 0 || w > 10) || !Object.values(weights).some((w) => w > 0);
+      if (!Number.isFinite(e) || e < 0 || e > 100 || !Number.isInteger(h) || h < 0 || h > 20 || badWeight) { ev.closest(".modal-body").querySelector(".settings-actions").insertAdjacentHTML("beforebegin", `<div class="notice danger">事件概率 0–100%，启发次数为 0–20 的整数；T0/T1/T2 权重各为 0–10，且至少一个大于 0。</div>`); return; }
+      s.eventChancePct = Math.round(e * 10) / 10; s.hintsPerRun = h; s.weights = Object.fromEntries(REC_TIERS.map((tier) => [tier.id, Math.round(weights[tier.id] * 1000) / 1000])); saveRecState(); closeModal(); drawWeights();
     });
   }
 
@@ -1415,15 +1504,11 @@ let dragSkillId = null;
     const learnAgg = new Map();
     for (const x of rel.learnable_by) { if (!shownT(x.trainee_id)) continue; const prev = learnAgg.get(x.trainee_id); if (prev === undefined || x.need_rank < prev) learnAgg.set(x.trainee_id, x.need_rank); }
     const learnable = uniqueUmaSources([...learnAgg.keys()].map(shownT).filter(Boolean));
-    const evChance = st.settings.eventChancePct / 100, hints = st.settings.hintsPerRun;
+    const hints = st.settings.hintsPerRun;
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const ranked = (relations.skill_to_cards[sid] || []).map((relCard) => {
       const card = cardById.get(relCard.card_id); if (!card) return null;
-      const training = relCard.sources.includes("training"), event = relCard.sources.includes("event");
-      const pool = card.training_skills.length;
-      const hintScore = training && pool > 0 && hints > 0 ? 1 - Math.pow(1 - 1 / pool, hints) : 0;
-      const eventScore = event ? evChance : 0;
-      return { card, training, event, pool, hintScore, eventScore, total: 1 - (1 - hintScore) * (1 - eventScore) };
+      return { card, ...cardAccessibility(card, relCard.sources, st.settings) };
     }).filter(Boolean).sort((a, b) => b.total - a.total || b.eventScore - a.eventScore || b.hintScore - a.hintScore || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || a.card.id.localeCompare(b.card.id));
     const state = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
     const stateText = { green: "已满足（你已确认）", blue: "配卡可覆盖", red: "当前配卡未覆盖" }[state];
@@ -1475,6 +1560,21 @@ let dragSkillId = null;
     const rm = e.target.closest("[data-deck-remove]"); if (rm) { closeRecPopover(); st.deck = st.deck.filter((id) => id !== rm.dataset.deckRemove); saveRecState(); drawDeck(); drawTiers(); return; }
     const open = e.target.closest("[data-deck-open]"); if (open) { closeRecPopover(); openSupport(cardById.get(open.dataset.deckOpen), 0); }
   });
+  document.getElementById("rec-breeding-open").addEventListener("click", () => openDeckPicker("breedingDeck"));
+  document.getElementById("rec-breeding-clear").addEventListener("click", () => { closeRecPopover(); st.breedingDeck = []; saveRecState(); drawBreedingDeck(); drawBreedingSuggestions(); });
+  document.getElementById("rec-breeding-slots").addEventListener("click", (e) => {
+    if (e.target.closest("[data-breeding-add]")) { openDeckPicker("breedingDeck"); return; }
+    const rm = e.target.closest("[data-breeding-remove]"); if (rm) { closeRecPopover(); st.breedingDeck = st.breedingDeck.filter((id) => id !== rm.dataset.breedingRemove); saveRecState(); drawBreedingDeck(); drawBreedingSuggestions(); return; }
+    const open = e.target.closest("[data-breeding-open]"); if (open) { closeRecPopover(); openSupport(cardById.get(open.dataset.breedingOpen), 0); }
+  });
+  document.getElementById("rec-breeding-suggestions").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
+    const cid = row.dataset.breedingSuggest;
+    if (st.breedingDeck.includes(cid)) st.breedingDeck = st.breedingDeck.filter((x) => x !== cid);
+    else if (st.breedingDeck.length >= 6) { const notice = document.getElementById("rec-breeding-notice"); notice.textContent = "種馬配卡已满 6 张；请先移除一张，再次点击推荐卡片即可加入。"; return; }
+    else st.breedingDeck.push(cid);
+    saveRecState(); drawBreedingDeck(); drawBreedingSuggestions();
+  });
   document.getElementById("rec-tiers").addEventListener("click", (e) => {
     const add = e.target.closest("[data-tier-add]"); if (add) { openSkillPicker(add.dataset.tierAdd); return; }
     const rm = e.target.closest("[data-tier-remove]"); if (rm) { const sid = rm.dataset.tierRemove; for (const t of REC_TIERS) st.tiers[t.id] = st.tiers[t.id].filter((x) => x !== sid); st.done = st.done.filter((x) => x !== sid); saveRecState(); closeRecPopover(); drawTiers(); return; }
@@ -1520,7 +1620,7 @@ let dragSkillId = null;
     saveRecState(); closeRecPopover(); drawTiers();
   });
   tiersEl.addEventListener("dragend", () => { dragSkillId = null; drawTiers(); });
-  drawWeights(); drawDeck(); drawTiers();
+  drawWeights(); drawDeck(); drawBreedingDeck(); drawTiers();
 }
 
 /* ---------------------------------------------------------------- router */

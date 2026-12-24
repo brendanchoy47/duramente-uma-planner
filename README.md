@@ -38,8 +38,9 @@ parser.
 - [x] Tier list uses one draggable skill row per line, rarity backgrounds with red/blue/green outlines, and swapped name-toggle/detail actions
 - [x] Popup mini rarity/type icons sized independently from the card portrait; UMA sources rendered as portrait buttons; 智能識辨 paste-to-skills workflow
 - [x] UMA sources resolve portrait-less records through same-character artwork; planner tools/status grouped in dedicated toolbar and redundant headers removed
+- [x] Section 3 種馬配卡 with six saved slots, editable tier weights and ranked overall card suggestions
 - [ ] Complete PT cost coverage and scenario skills
-- [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
+- [ ] Next: section 4 total PT cost with manual discounts
 
 ## Layout
 
@@ -173,6 +174,35 @@ removed from the website; event data remains in the canonical repository.
 
 The same acquisition list, with clickable cards/umas, is embedded in the general skill info dialog. Support-card event/training skill tags and trainee learnable skills are clickable too.
 
+## Section 3 · 種馬配卡 — weighted card suggestions
+
+The recommender has a third saved section **種馬配卡**:
+
+- Six empty slots reuse the same `deck-slots` layout as 战马配卡. Slots accept manual picking through the same card selector (default SSR, category/rarity sorted), show portraits in selection order, and support remove/clear/open-detail. Its state is the independent `breedingDeck` array; it never modifies the main `deck`.
+- Below the slots, cards are ranked by **overall weighted accessibility**. Clicking a suggestion adds it to the next empty slot (or removes it if already selected); a seventh selection is rejected with a notice. The ranking list is scrollable and includes every card with a positive weighted contribution.
+
+For card `c` and desired-skill list `S`, with tier weight `w_tier`:
+
+```
+raw(c) = Σ [w_tier(skill) × p(card, skill)]
+score(c) = raw(c) ÷ Σ w_tier(skill)
+```
+
+`p(card, skill)` is the same per-run estimate used by “how to obtain” (binomial training-hint probability combined with event probability). The normalized score is a **weighted average marginal accessibility from 0 to 1**, displayed as a percentage. It is not the joint probability of obtaining every listed skill in one run.
+
+- Defaults in advanced settings: **T0 = 1, T1 = 0.5, T2 = 0.25** (each 0–10, step .05; at least one must be positive). Setting a tier weight to 0 excludes that tier’s skills from both numerator and denominator. Saving updates toolbar summary, suggestions and breakdown immediately; values persist.
+- Tie-break order: more distinct desired skills covered → rarer card SSR > SR > R → 速度 › 耐力 › 力量 › 毅力 › 智力 › 友人 › 团队 → card ID.
+- Each row shows rank, portrait, rarity/type icons, card name, per-tier hit counts, score percentage and a bar. Hover text gives the full contribution breakdown, e.g. `T0 逆时针○: 38.7% × 权重1`.
+- **Algorithm choice:** exact exhaustive weighted aggregation is used instead of a Threshold Algorithm approximation. With only 362 cards and a modest desired list, computing every score exactly is cheap, deterministic and avoids TA’s sorted-access lists/threshold bookkeeping. It also reuses the same `cardAccessibility` calculation as source popups, so ranking and explanations cannot drift apart.
+
+Worked default example with `T0 逆时针○`, `T1 中距离直线○`, `T2 不遗余力`, event 20%, 2 hints:
+
+1. `[另一角度看骤雨]无声铃鹿` → **22.1%** (T0 contribution 38.75% × 1 ÷ total weight 1.75)
+2. `[“存在”于此的幸福]爱丽数码` → **21.8%** (covers T0 + T2; two-target breadth wins ties)
+3. three cards tie at **20.6%**, ordered SSR → SR → R as documented above.
+
+Changing weights to `T0=0, T1=2, T2=1` reduces candidates from 68 to 57 and moves `[心跳加速的放松运动]目白莱恩` to #1 at **37.0%**, demonstrating live recomputation.
+
 ## Bilingual search
 
 Every active search box runs queries through a generated OpenCC `TSCharacters.txt`
@@ -233,11 +263,11 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Tier-row regression confirms opaque elevated picker footers on both selectors; × leftmost, separate 详情 button, name click toggles green without opening info, detail opens popup without toggling; rarity backgrounds and status outlines are CSS-separated; synthetic drag events move a green skill T0 → T1 → T2, persist it, and preserve its green outline.
 - Popup/smart regression confirms computed badge sizes 18px-auto / 19×19 vs portrait 29×38; three localized UMA sources on 逆时针○ are icon buttons with title-only names and rank overlays; the skill dialog uses the same icons. 智能識辨 exposes exactly three textareas, recognizes `顺时针 → 顺时针○` plus both exact sample lines, handles Traditional input, previews one unknown line while adding four recognized items, keeps the unknown text, moves 逆时针○ from T0 to T2, and persists the resulting T1/T2 lists.
 - Portrait/toolbar regression confirms raw source `102303` 琵琶晨光 resolves to local `102301.png`; `准备突围` shows eight unique real portraits with no fallback initials or duplicates in popup and skill dialog. The dedicated toolbar holds smart button, gear, weight summary and exactly `未获得 / 配卡可覆盖 / 已满足`; page-level title, helper sentence, “目标技能 xx 项” and old header row are gone, while gear/smart dialogs still open.
+- Section-3 regression confirms six shared-style empty slots and separate persisted `breedingDeck`; target set `T0逆时针○/T1中距离直线○/T2不遗余力` yields exactly 68 ranked candidates with top10 `20063,30085,30119,20034,10069,30120,30183,30065,20040,30127` and scores 22.1% / 21.8%. Suggestion clicks fill/toggle, seventh is rejected, slot/manual picker/clear touch only the breeding deck. Changing weights to `0/2/1` persists, shows 57 candidates and moves `20040` to 37.0%; default restore fills all fields.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
-## Planned next sections (not implemented yet)
+## Planned next section (not implemented yet)
 
-- **Section 3 — ranked suggested cards:** weighted skill coverage using tier weights (proposed starting values T0=1, T1=0.5, T2=0.25, configurable in advanced settings), optionally overlapping with the candidate card list. The persisted `settings` object and tier arrays are ready for new weight fields.
 - **Section 4 — PT budget:** sum base PT for selected/learned skills with a manual discount amount. Canonical `skills.json` has `pt` as integer or `null`; 559 SC skills are unresolved and must stay explicitly unknown rather than counted as zero.
 
 ## Data rules
