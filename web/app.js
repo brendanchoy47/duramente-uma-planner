@@ -1338,7 +1338,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       <section class="rec-section breeding-plan" aria-label="種馬配卡">
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
-        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 绿色（已满足）技能不计入 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
+        <div class="breeding-suggest-head"><strong>推荐卡片</strong></div>
         <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
         <div class="breeding-exclude-row coverage-decay-row" role="group" aria-label="推荐卡片已覆盖技能降权"><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-coverage-decay-toggle"${st.settings.coverageDecayEnabled ? " checked" : ""}> 已覆盖技能动态降权</label><label class="coverage-discount-control">折减强度<input type="number" id="rec-coverage-discount" min="0" max="100" step="5" value="${esc(st.settings.coverageDiscountPct)}" aria-label="已覆盖技能折减强度百分比"><span>%</span></label><span class="coverage-decay-help" id="rec-coverage-decay-help"></span></div>
         <div class="breeding-exclude-row exclusion-options-row" role="group" aria-label="推荐卡片排除选项"><span class="breeding-filter-label">排除</span><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-blue"${st.settings.excludeMainCovered ? " checked" : ""}> 战马配卡已覆盖（蓝色）</label><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-breeding"${st.settings.excludeBreedingCovered ? " checked" : ""}> 種馬配卡已覆盖</label></div>
@@ -1457,7 +1457,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
 
   function drawBreedingSuggestions(message = "") {
     const { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired } = breedingSuggestions();
-    const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
+    const notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
     const rarityItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
     const seenCharacters = new Set();
     const filteredItems = rarityItems.filter((item) => {
@@ -1465,16 +1465,6 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       if (seenCharacters.has(key)) return false;
       seenCharacters.add(key); return true;
     });
-    const removedDuplicates = rarityItems.length - filteredItems.length;
-    const summaryParts = [];
-    if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
-    else if (totalDesired) summaryParts.push("0 个计分目标");
-    if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
-    if (ignoredBlue) summaryParts.push(`已排除 ${ignoredBlue} 个蓝色技能`);
-    if (ignoredBreeding) summaryParts.push(`已排除 ${ignoredBreeding} 个種馬已覆盖技能`);
-    if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
-    if (removedDuplicates) summaryParts.push(`已去重 ${removedDuplicates} 张同赛马娘卡`);
-    summary.textContent = summaryParts.join(" · ");
     const help = document.getElementById("rec-coverage-decay-help");
     if (help) {
       if (!decayEnabled) help.textContent = "开启后按两套已选卡组的可得性降低目标权重";

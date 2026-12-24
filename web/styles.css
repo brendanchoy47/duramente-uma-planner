@@ -767,8 +767,6 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 /* Section 3: 種馬配卡 suggestions. Six reusable deck slots + ranked support cards below. */
 .breeding-suggest-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 13px 0 5px; padding-top: 10px; border-top: 1px dashed #d8d0be; }
 .breeding-suggest-head strong { display: block; font-size: 13.5px; color: #284b46; }
-.breeding-suggest-head small { display: block; margin-top: 1px; font-size: 10.5px; color: #817c6e; }
-.breeding-score-summary { flex: none; font-size: 10.5px; color: #5f766f; white-space: nowrap; }
 .breeding-notice { margin: 0 0 6px; padding: 6px 9px; background: #fff7e4; border: 1px solid #eed8a4; border-radius: 8px; color: #775721; font-size: 11.5px; line-height: 1.55; }
 .breeding-notice:empty { display: none; }
 .breeding-suggestions { display: flex; flex-direction: column; gap: 4px; max-height: 430px; overflow-y: auto; padding: 2px 4px 3px 1px; }
@@ -799,7 +797,7 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .weight-input > span:first-child { color: #355750; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .weight-input small { display: block; color: #8a8272; font-size: 9px; font-weight: 400; }
 .weight-input input { width: 57px; padding: 5px 5px; border: 1px solid #c9c0af; border-radius: 7px; background: #fff; color: #263d39; text-align: right; font-weight: 700; }
-@media (max-width: 560px) { .weight-inputs { grid-template-columns: 1fr; } .breeding-score-summary { display: none; } .breeding-suggest-main small { max-width: 145px; } }
+@media (max-width: 560px) { .weight-inputs { grid-template-columns: 1fr; } .breeding-suggest-main small { max-width: 145px; } }
 
 /* Selector skill tiles: rarity-coded backgrounds, keeping ownership highlights as borders/outlines. */
 .skill-tile.rarity-skin-white {
