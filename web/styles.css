@@ -879,3 +879,8 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 /* Drag ordering: a clear insertion bar above/below the hovered skill row. */
 .tier-skill.drop-before { position: relative; z-index: 3; box-shadow: 0 -4px 0 0 #158c78, 0 -6px 0 1px rgba(21,140,120,.18); }
 .tier-skill.drop-after { position: relative; z-index: 3; box-shadow: 0 4px 0 0 #158c78, 0 6px 0 1px rgba(21,140,120,.18); }
+
+/* A support deck can contain only one card related to each Uma. */
+.picker-card.conflict { filter: grayscale(.65); opacity: .52; cursor: not-allowed; }
+.picker-card.conflict:hover { transform: none; box-shadow: 0 2px 5px rgba(43,39,58,.16); }
+.pick-conflict-mark { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); padding: 1px 5px; border-radius: 5px; background: rgba(47,40,38,.84); color: #fff; font-size: 8.5px; line-height: 1.55; font-weight: 700; white-space: nowrap; pointer-events: none; }

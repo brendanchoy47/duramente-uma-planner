@@ -1286,8 +1286,17 @@ async function renderRecommend() {
   for (const tier of REC_TIERS) {
     st.tiers[tier.id] = st.tiers[tier.id].filter((sid) => { if (!skillById.has(sid) || seenTier.has(sid)) return false; seenTier.add(sid); return true; });
   }
-  st.deck = [...new Set(st.deck)].filter((cid) => cardById.has(cid)).slice(0, 6);
-  st.breedingDeck = [...new Set(st.breedingDeck)].filter((cid) => cardById.has(cid)).slice(0, 6);
+  const uniqueDeckCards = (ids) => {
+    const seenCharacters = new Set();
+    return [...new Set(ids)].filter((cid) => {
+      const card = cardById.get(cid); if (!card) return false;
+      const key = card.chara_id || `id:${cid}`;
+      if (seenCharacters.has(key)) return false;
+      seenCharacters.add(key); return true;
+    }).slice(0, 6);
+  };
+  st.deck = uniqueDeckCards(st.deck);
+  st.breedingDeck = uniqueDeckCards(st.breedingDeck);
   st.done = [...new Set(st.done)].filter((sid) => skillById.has(sid));
   saveRecState();
 
@@ -1403,12 +1412,20 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
   function drawBreedingSuggestions(message = "") {
     const { items, totalWeight, targets, ignoredGreen, totalDesired } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
-    const filteredItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
+    const rarityItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
+    const seenCharacters = new Set();
+    const filteredItems = rarityItems.filter((item) => {
+      const key = item.card.chara_id || `id:${item.card.id}`;
+      if (seenCharacters.has(key)) return false;
+      seenCharacters.add(key); return true;
+    });
+    const removedDuplicates = rarityItems.length - filteredItems.length;
     const summaryParts = [];
     if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
     else if (totalDesired) summaryParts.push("0 个计分目标");
     if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
     if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
+    if (removedDuplicates) summaryParts.push(`已去重 ${removedDuplicates} 张同赛马娘卡`);
     summary.textContent = summaryParts.join(" · ");
     if (message) notice.textContent = message;
     else if (!targets.length) {
@@ -1601,7 +1618,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       document.getElementById("deck-pick-summary").textContent = `显示 ${list.length} / ${cards.length} 张`;
       grid.innerHTML = list.map((c) => {
         const i = draft.indexOf(c.id); const type = supportType(c);
-        return `<button type="button" class="support-tile picker-card ${i >= 0 ? "selected" : ""}" data-deck-pick="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}"><img class="support-portrait" src="assets/support/${esc(c.id)}.png" width="150" height="200" alt="" loading="lazy">${rarityIcon(c.rarity_label, "support-rarity-icon")}${typeIcon(type, "support-type-icon")}${i >= 0 ? `<span class="pick-order">${i + 1}</span>` : ""}</button>`;
+        const conflict = i < 0 && draft.some((id) => { const chosen = cardById.get(id); return chosen && chosen.chara_id === c.chara_id; });
+        return `<button type="button" class="support-tile picker-card ${i >= 0 ? "selected" : ""} ${conflict ? "conflict" : ""}" data-deck-pick="${esc(c.id)}" aria-disabled="${conflict}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}${conflict ? " · 已有同一位赛马娘的支援卡" : ""}"><img class="support-portrait" src="assets/support/${esc(c.id)}.png" width="150" height="200" alt="" loading="lazy">${rarityIcon(c.rarity_label, "support-rarity-icon")}${typeIcon(type, "support-type-icon")}${i >= 0 ? `<span class="pick-order">${i + 1}</span>` : ""}${conflict ? `<span class="pick-conflict-mark">同一赛马娘</span>` : ""}</button>`;
       }).join("");
       updateCounts();
     }
@@ -1614,8 +1632,13 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       const tile = e.target.closest("[data-deck-pick]"); if (tile) {
         const cid = tile.dataset.deckPick; const i = draft.indexOf(cid);
         if (i >= 0) draft.splice(i, 1);
-        else if (draft.length >= 6) { const hint = document.getElementById("deck-pick-hint"); hint.textContent = "最多 6 张；请先点击已选卡片移除一张"; hint.classList.add("flash"); setTimeout(() => hint.classList.remove("flash"), 450); return; }
-        else draft.push(cid);
+        else {
+          const card = cardById.get(cid);
+          const sameCharacter = draft.map((id) => cardById.get(id)).find((chosen) => chosen && card && chosen.chara_id === card.chara_id);
+          if (sameCharacter) { const hint = document.getElementById("deck-pick-hint"); hint.textContent = `${card.chara_name || "这位赛马娘"} 已有支援卡；同一赛马娘只能使用一张`; hint.classList.add("flash"); setTimeout(() => hint.classList.remove("flash"), 450); return; }
+          if (draft.length >= 6) { const hint = document.getElementById("deck-pick-hint"); hint.textContent = "最多 6 张；请先点击已选卡片移除一张"; hint.classList.add("flash"); setTimeout(() => hint.classList.remove("flash"), 450); return; }
+          draft.push(cid);
+        }
         draw(); return;
       }
       if (e.target.closest("#deck-pick-confirm")) { st[targetKey] = [...draft]; saveRecState(); closeModal(); if (targetKey === "breedingDeck") drawBreedingDeck(); else drawDeck(); drawTiers(); }
@@ -1736,6 +1759,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
     const cid = row.dataset.breedingSuggest;
     if (st.breedingDeck.includes(cid)) st.breedingDeck = st.breedingDeck.filter((x) => x !== cid);
+    else if (st.breedingDeck.some((id) => { const chosen = cardById.get(id), incoming = cardById.get(cid); return chosen && incoming && chosen.chara_id === incoming.chara_id; })) { const notice = document.getElementById("rec-breeding-notice"), card = cardById.get(cid); notice.textContent = `${card.chara_name || "这位赛马娘"} 已有另一张支援卡；同一赛马娘只能使用一张。`; return; }
     else if (st.breedingDeck.length >= 6) { const notice = document.getElementById("rec-breeding-notice"); notice.textContent = "種馬配卡已满 6 张；请先移除一张，再次点击推荐卡片即可加入。"; return; }
     else st.breedingDeck.push(cid);
     saveRecState(); drawBreedingDeck(); drawBreedingSuggestions();
