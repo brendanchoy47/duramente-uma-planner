@@ -1171,7 +1171,7 @@ async function renderRecommend() {
   const skillToneClass = (sid) => `state-${st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red"}`;
 let deckCoverage = new Set();
 let dragSkillId = null;
-let breedingRarityFilter = "all";
+const breedingRarities = new Set(["SSR", "SR", "R"]);
   function recomputeCoverage() {
     deckCoverage = new Set();
     for (const cid of st.deck) { const c = cardById.get(cid); if (c) for (const ref of c.granted_skills) deckCoverage.add(ref.skill_id); }
@@ -1196,7 +1196,7 @@ let breedingRarityFilter = "all";
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
         <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
-        <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选"><span class="breeding-filter-label">稀有度</span><button type="button" class="breed-rarity-btn active" data-breeding-rarity="all" aria-pressed="true">全部</button>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn" data-breeding-rarity="${r}" aria-label="${r} 稀有度" aria-pressed="false" title="只看 ${r}">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
+        <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1273,13 +1273,14 @@ let breedingRarityFilter = "all";
   function drawBreedingSuggestions(message = "") {
     const { items, totalWeight, targets } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
-    const filteredItems = items.filter((item) => breedingRarityFilter === "all" || item.card.rarity_label === breedingRarityFilter);
+    const filteredItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
     summary.textContent = targets.length ? `${targets.length} 项目标 · 权重合计 ${Number(totalWeight.toFixed(3))}${items.length ? ` · 显示 ${filteredItems.length}/${items.length}` : ""}` : "";
     if (message) notice.textContent = message;
     else if (!targets.length) notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     else if (totalWeight <= 0) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
     else if (!items.length) notice.textContent = "当前目标技能没有可计算的支援卡来源。";
-    else if (!filteredItems.length) notice.textContent = `${breedingRarityFilter} 稀有度下没有符合条件的推荐卡片。`;
+    else if (!breedingRarities.size) notice.textContent = "SSR、SR、R 都关闭了；请至少开启一个稀有度筛选。";
+    else if (!filteredItems.length) notice.textContent = `已开启的 ${[...breedingRarities].join(" / ")} 中没有符合条件的推荐卡片。`;
     else notice.textContent = "";
     if (!filteredItems.length) { list.innerHTML = ""; return; }
     const maxScore = filteredItems[0].score;
@@ -1581,9 +1582,10 @@ let breedingRarityFilter = "all";
   });
   document.getElementById("rec-breeding-filter").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-breeding-rarity]"); if (!btn) return;
-    breedingRarityFilter = btn.dataset.breedingRarity;
+    const rarity = btn.dataset.breedingRarity;
+    if (breedingRarities.has(rarity)) breedingRarities.delete(rarity); else breedingRarities.add(rarity);
     for (const b of document.querySelectorAll("#rec-breeding-filter [data-breeding-rarity]")) {
-      const active = b.dataset.breedingRarity === breedingRarityFilter;
+      const active = breedingRarities.has(b.dataset.breedingRarity);
       b.classList.toggle("active", active); b.setAttribute("aria-pressed", active);
     }
     drawBreedingSuggestions();
