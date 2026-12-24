@@ -1270,9 +1270,9 @@ async function renderRecommendLegacy() {
 /* ------------------------------------------- tier-list deck recommender v2 */
 
 const REC_TIERS = [
-  { id: "T0", title: "T0", sub: "必须学会 · must-learn", tone: "t0" },
-  { id: "T1", title: "T1", sub: "高优先级 · high priority", tone: "t1" },
-  { id: "T2", title: "T2", sub: "不错 · decent", tone: "t2" },
+  { id: "T0", title: "T0", sub: "必须学会", tone: "t0" },
+  { id: "T1", title: "T1", sub: "高优先级", tone: "t1" },
+  { id: "T2", title: "T2", sub: "不错", tone: "t2" },
 ];
 
 function gearIcon() {
