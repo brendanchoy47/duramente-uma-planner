@@ -1306,6 +1306,8 @@ async function renderRecommend() {
 let deckCoverage = new Set();
 let dragSkillId = null;
 const breedingRarities = new Set(["SSR", "SR", "R"]);
+let excludeMainCovered = false;
+let excludeBreedingCovered = false;
   function recomputeCoverage() {
     deckCoverage = new Set();
     for (const cid of st.deck) { const c = cardById.get(cid); if (c) for (const ref of c.granted_skills) deckCoverage.add(ref.skill_id); }
@@ -1331,6 +1333,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
         <div id="rec-breeding-slots" class="deck-slots"></div>
         <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 绿色（已满足）技能不计入 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
         <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
+        <div class="breeding-exclude-row" role="group" aria-label="推荐卡片排除选项"><span class="breeding-filter-label">排除</span><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-blue"> 战马配卡已覆盖（蓝色）</label><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-breeding"> 種馬配卡已覆盖</label></div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1349,7 +1352,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     const slots = [];
     for (let i = 0; i < 6; i++) {
       const c = cardById.get(st.deck[i]);
-      if (c) slots.push(`<div class="deck-slot filled"><button type="button" class="deck-art" data-deck-open="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(supportType(c))}"><img src="assets/support/${esc(c.id)}.png" width="72" height="96" alt="${esc(c.name)}" loading="lazy"><span class="deck-index">${i + 1}</span></button><div class="deck-name" title="${esc(c.name)}">${esc(c.name)}</div><button type="button" class="deck-remove" data-deck-remove="${esc(c.id)}" aria-label="移除 ${esc(c.name)}">×</button></div>`);
+      if (c) slots.push(`<div class="deck-slot filled"><button type="button" class="deck-art" data-deck-open="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(supportType(c))}"><img class="deck-portrait" src="assets/support/${esc(c.id)}.png" width="72" height="96" alt="${esc(c.name)}" loading="lazy"><span class="deck-index">${i + 1}</span>${rarityIcon(c.rarity_label, "deck-rarity-icon")}${typeIcon(supportType(c), "deck-type-icon")}</button><div class="deck-name" title="${esc(c.name)}">${esc(c.name)}</div><button type="button" class="deck-remove" data-deck-remove="${esc(c.id)}" aria-label="移除 ${esc(c.name)}">×</button></div>`);
       else slots.push(`<button type="button" class="deck-slot empty" data-deck-add="1" title="选择配卡"><span>＋</span><small>${i + 1}</small></button>`);
     }
     document.getElementById("rec-deck-slots").innerHTML = slots.join("");
@@ -1361,7 +1364,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     const slots = [];
     for (let i = 0; i < 6; i++) {
       const c = cardById.get(st.breedingDeck[i]);
-      if (c) slots.push(`<div class="deck-slot filled"><button type="button" class="deck-art" data-breeding-open="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(supportType(c))}"><img src="assets/support/${esc(c.id)}.png" width="72" height="96" alt="${esc(c.name)}" loading="lazy"><span class="deck-index">${i + 1}</span></button><div class="deck-name" title="${esc(c.name)}">${esc(c.name)}</div><button type="button" class="deck-remove" data-breeding-remove="${esc(c.id)}" aria-label="移除 ${esc(c.name)}">×</button></div>`);
+      if (c) slots.push(`<div class="deck-slot filled"><button type="button" class="deck-art" data-breeding-open="${esc(c.id)}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(supportType(c))}"><img class="deck-portrait" src="assets/support/${esc(c.id)}.png" width="72" height="96" alt="${esc(c.name)}" loading="lazy"><span class="deck-index">${i + 1}</span>${rarityIcon(c.rarity_label, "deck-rarity-icon")}${typeIcon(supportType(c), "deck-type-icon")}</button><div class="deck-name" title="${esc(c.name)}">${esc(c.name)}</div><button type="button" class="deck-remove" data-breeding-remove="${esc(c.id)}" aria-label="移除 ${esc(c.name)}">×</button></div>`);
       else slots.push(`<button type="button" class="deck-slot empty" data-breeding-add="1" title="选择配卡"><span>＋</span><small>${i + 1}</small></button>`);
     }
     document.getElementById("rec-breeding-slots").innerHTML = slots.join("");
@@ -1373,6 +1376,10 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
   function breedingSuggestions() {
     const targets = [];
     let ignoredGreen = 0;
+    let ignoredBlue = 0;
+    let ignoredBreeding = 0;
+    const coveredByBreeding = new Set();
+    if (excludeBreedingCovered) for (const cid of st.breedingDeck) { const card = cardById.get(cid); if (card) for (const ref of card.granted_skills) coveredByBreeding.add(ref.skill_id); }
     const totalDesired = REC_TIERS.reduce((n, tier) => n + st.tiers[tier.id].length, 0);
     for (const tier of REC_TIERS) {
       const weight = Number(st.settings.weights[tier.id]) || 0;
@@ -1380,13 +1387,15 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
         // A green skill is already declared covered, so it contributes neither
         // to card utility nor to the normalizing weight.
         if (st.done.includes(sid)) { ignoredGreen += 1; continue; }
+        if (excludeMainCovered && deckCoverage.has(sid)) { ignoredBlue += 1; continue; }
+        if (excludeBreedingCovered && coveredByBreeding.has(sid)) { ignoredBreeding += 1; continue; }
         if (weight <= 0) continue;
         const skill = skillById.get(sid);
         if (skill) targets.push({ sid, skill, tier: tier.id, weight });
       }
     }
     const totalWeight = targets.reduce((sum, x) => sum + x.weight, 0);
-    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, totalDesired };
+    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired };
     const byCard = new Map();
     for (const target of targets) {
       for (const rel of relations.skill_to_cards[target.sid] || []) {
@@ -1406,11 +1415,11 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const items = [...byCard.values()].map((item) => ({ ...item, score: item.rawScore / totalWeight })).sort((a, b) => b.score - a.score || b.covered - a.covered || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || (CARD_TYPE_RANK[supportType(a.card)] ?? 99) - (CARD_TYPE_RANK[supportType(b.card)] ?? 99) || a.card.id.localeCompare(b.card.id));
-    return { items, totalWeight, targets, ignoredGreen, totalDesired };
+    return { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired };
   }
 
   function drawBreedingSuggestions(message = "") {
-    const { items, totalWeight, targets, ignoredGreen, totalDesired } = breedingSuggestions();
+    const { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, totalDesired } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
     const rarityItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
     const seenCharacters = new Set();
@@ -1424,12 +1433,18 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
     else if (totalDesired) summaryParts.push("0 个计分目标");
     if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
+    if (ignoredBlue) summaryParts.push(`已排除 ${ignoredBlue} 个蓝色技能`);
+    if (ignoredBreeding) summaryParts.push(`已排除 ${ignoredBreeding} 个種馬已覆盖技能`);
     if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
     if (removedDuplicates) summaryParts.push(`已去重 ${removedDuplicates} 张同赛马娘卡`);
     summary.textContent = summaryParts.join(" · ");
     if (message) notice.textContent = message;
     else if (!targets.length) {
-      if (ignoredGreen) notice.textContent = `${ignoredGreen} 个绿色（已满足）技能已从推荐算法中忽略；没有剩余的有效计分目标。取消绿色标记或添加其他目标后会重新推荐。`;
+      const reasons = [];
+      if (ignoredGreen) reasons.push(`${ignoredGreen} 个绿色（已满足）技能`);
+      if (ignoredBlue) reasons.push(`${ignoredBlue} 个战马配卡已覆盖的蓝色技能`);
+      if (ignoredBreeding) reasons.push(`${ignoredBreeding} 个種馬配卡已覆盖的技能`);
+      if (reasons.length) notice.textContent = `${reasons.join("、")}已排除；没有剩余的有效计分目标。取消绿色标记、关闭排除选项或调整卡组后会重新推荐。`;
       else if (totalDesired) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
       else notice.textContent = "先在目標技能添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     }
@@ -1755,6 +1770,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     }
     drawBreedingSuggestions();
   });
+  document.getElementById("rec-exclude-blue").addEventListener("change", (e) => { excludeMainCovered = e.target.checked; drawBreedingSuggestions(); });
+  document.getElementById("rec-exclude-breeding").addEventListener("change", (e) => { excludeBreedingCovered = e.target.checked; drawBreedingSuggestions(); });
   document.getElementById("rec-breeding-suggestions").addEventListener("click", (e) => {
     const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
     const cid = row.dataset.breedingSuggest;
