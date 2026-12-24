@@ -16,7 +16,7 @@ const ui = {
 };
 const REC_KEY = "umaplanner.recommend.v2";
 function defaultRecState() {
-  return { settingsVersion: 2, tiers: { T0: [], T1: [], T2: [] }, deck: [], breedingDeck: [], done: [], settings: { eventChancePct: 10, hintsPerRun: 2, weights: { T0: 2, T1: 0.5, T2: 0.25 }, coverageDecayEnabled: false, coverageDiscountPct: 80 } };
+  return { settingsVersion: 2, tiers: { T0: [], T1: [], T2: [] }, deck: [], breedingDeck: [], done: [], settings: { eventChancePct: 10, hintsPerRun: 2, weights: { T0: 2, T1: 0.5, T2: 0.25 }, coverageDecayEnabled: false, coverageDiscountPct: 80, excludeMainCovered: false, excludeBreedingCovered: false } };
 }
 function loadRecState() {
   const fallback = defaultRecState();
@@ -40,6 +40,8 @@ function loadRecState() {
         weights: oldDefaultWeights ? { T0: 2, T1: 0.5, T2: 0.25 } : { T0: Number.isFinite(Number(w.T0)) ? Math.min(10, Math.max(0, Number(w.T0))) : 2, T1: Number.isFinite(Number(w.T1)) ? Math.min(10, Math.max(0, Number(w.T1))) : 0.5, T2: Number.isFinite(Number(w.T2)) ? Math.min(10, Math.max(0, Number(w.T2))) : 0.25 },
         coverageDecayEnabled: s.coverageDecayEnabled === true,
         coverageDiscountPct: Number.isFinite(Number(s.coverageDiscountPct)) ? Math.min(100, Math.max(0, Number(s.coverageDiscountPct))) : 80,
+        excludeMainCovered: s.excludeMainCovered === true,
+        excludeBreedingCovered: s.excludeBreedingCovered === true,
       },
     };
   } catch { return fallback; }
@@ -1339,6 +1341,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
         <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 绿色（已满足）技能不计入 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
         <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
         <div class="breeding-exclude-row coverage-decay-row" role="group" aria-label="推荐卡片已覆盖技能降权"><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-coverage-decay-toggle"${st.settings.coverageDecayEnabled ? " checked" : ""}> 已覆盖技能动态降权</label><label class="coverage-discount-control">折减强度<input type="number" id="rec-coverage-discount" min="0" max="100" step="5" value="${esc(st.settings.coverageDiscountPct)}" aria-label="已覆盖技能折减强度百分比"><span>%</span></label><span class="coverage-decay-help" id="rec-coverage-decay-help"></span></div>
+        <div class="breeding-exclude-row exclusion-options-row" role="group" aria-label="推荐卡片排除选项"><span class="breeding-filter-label">排除</span><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-blue"${st.settings.excludeMainCovered ? " checked" : ""}> 战马配卡已覆盖（蓝色）</label><label class="breeding-exclude-toggle"><input type="checkbox" id="rec-exclude-breeding"${st.settings.excludeBreedingCovered ? " checked" : ""}> 種馬配卡已覆盖</label></div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1381,10 +1384,14 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
   function breedingSuggestions() {
     const targets = [];
     let ignoredGreen = 0;
+    let ignoredBlue = 0;
+    let ignoredBreeding = 0;
     let discountedCount = 0;
     let fullyDiscounted = 0;
     const decayEnabled = st.settings.coverageDecayEnabled === true;
     const discount = Math.min(1, Math.max(0, Number(st.settings.coverageDiscountPct) / 100 || 0));
+    const coveredByBreeding = new Set();
+    if (st.settings.excludeBreedingCovered) for (const cid of st.breedingDeck) { const card = cardById.get(cid); if (card) for (const ref of card.granted_skills) coveredByBreeding.add(ref.skill_id); }
     function existingCoverageProbability(sid) {
       const relByCard = new Map((relations.skill_to_cards[sid] || []).map((rel) => [rel.card_id, rel.sources]));
       const seenCards = new Set();
@@ -1406,6 +1413,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
         // A green skill is already declared covered, so it contributes neither
         // to card utility nor to the normalizing weight.
         if (st.done.includes(sid)) { ignoredGreen += 1; continue; }
+        if (st.settings.excludeMainCovered && deckCoverage.has(sid)) { ignoredBlue += 1; continue; }
+        if (st.settings.excludeBreedingCovered && coveredByBreeding.has(sid)) { ignoredBreeding += 1; continue; }
         if (weight <= 0) continue;
         const skill = skillById.get(sid);
         if (!skill) continue;
@@ -1423,7 +1432,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       }
     }
     const totalWeight = targets.reduce((sum, x) => sum + x.weight, 0);
-    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
+    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
     const byCard = new Map();
     for (const target of targets) {
       for (const rel of relations.skill_to_cards[target.sid] || []) {
@@ -1443,11 +1452,11 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const items = [...byCard.values()].map((item) => ({ ...item, score: item.rawScore / totalWeight })).sort((a, b) => b.score - a.score || b.covered - a.covered || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || (CARD_TYPE_RANK[supportType(a.card)] ?? 99) - (CARD_TYPE_RANK[supportType(b.card)] ?? 99) || a.card.id.localeCompare(b.card.id));
-    return { items, totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
+    return { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired };
   }
 
   function drawBreedingSuggestions(message = "") {
-    const { items, totalWeight, targets, ignoredGreen, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired } = breedingSuggestions();
+    const { items, totalWeight, targets, ignoredGreen, ignoredBlue, ignoredBreeding, discountedCount, fullyDiscounted, decayEnabled, discount, totalDesired } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
     const rarityItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
     const seenCharacters = new Set();
@@ -1461,6 +1470,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
     else if (totalDesired) summaryParts.push("0 个计分目标");
     if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
+    if (ignoredBlue) summaryParts.push(`已排除 ${ignoredBlue} 个蓝色技能`);
+    if (ignoredBreeding) summaryParts.push(`已排除 ${ignoredBreeding} 个種馬已覆盖技能`);
     if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
     if (removedDuplicates) summaryParts.push(`已去重 ${removedDuplicates} 张同赛马娘卡`);
     summary.textContent = summaryParts.join(" · ");
@@ -1474,8 +1485,10 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     else if (!targets.length) {
       const reasons = [];
       if (ignoredGreen) reasons.push(`${ignoredGreen} 个绿色（已满足）技能`);
+      if (ignoredBlue) reasons.push(`${ignoredBlue} 个战马配卡已覆盖的蓝色技能`);
+      if (ignoredBreeding) reasons.push(`${ignoredBreeding} 个種馬配卡已覆盖的技能`);
       if (fullyDiscounted) reasons.push(`折减强度使 ${fullyDiscounted} 个已覆盖目标的权重归零`);
-      if (reasons.length) notice.textContent = `${reasons.join("、")}；没有剩余的有效计分目标。取消绿色标记、关闭降权、降低折减强度或调整卡组后会重新推荐。`;
+      if (reasons.length) notice.textContent = `${reasons.join("、")}；没有剩余的有效计分目标。取消绿色标记、关闭排除或降权、降低折减强度或调整卡组后会重新推荐。`;
       else if (totalDesired) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
       else notice.textContent = "先在目標技能添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     }
@@ -1810,6 +1823,8 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     e.target.value = st.settings.coverageDiscountPct;
     saveRecState(); drawBreedingSuggestions();
   });
+  document.getElementById("rec-exclude-blue").addEventListener("change", (e) => { st.settings.excludeMainCovered = e.target.checked; saveRecState(); drawBreedingSuggestions(); });
+  document.getElementById("rec-exclude-breeding").addEventListener("change", (e) => { st.settings.excludeBreedingCovered = e.target.checked; saveRecState(); drawBreedingSuggestions(); });
   document.getElementById("rec-breeding-suggestions").addEventListener("click", (e) => {
     const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
     const cid = row.dataset.breedingSuggest;
