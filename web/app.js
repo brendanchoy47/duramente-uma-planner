@@ -1171,6 +1171,7 @@ async function renderRecommend() {
   const skillToneClass = (sid) => `state-${st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red"}`;
 let deckCoverage = new Set();
 let dragSkillId = null;
+let breedingRarityFilter = "all";
   function recomputeCoverage() {
     deckCoverage = new Set();
     for (const cid of st.deck) { const c = cardById.get(cid); if (c) for (const ref of c.granted_skills) deckCoverage.add(ref.skill_id); }
@@ -1195,6 +1196,7 @@ let dragSkillId = null;
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
         <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
+        <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选"><span class="breeding-filter-label">稀有度</span><button type="button" class="breed-rarity-btn active" data-breeding-rarity="all" aria-pressed="true">全部</button>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn" data-breeding-rarity="${r}" aria-label="${r} 稀有度" aria-pressed="false" title="只看 ${r}">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1271,14 +1273,17 @@ let dragSkillId = null;
   function drawBreedingSuggestions(message = "") {
     const { items, totalWeight, targets } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
-    summary.textContent = targets.length ? `${targets.length} 项目标 · 权重合计 ${Number(totalWeight.toFixed(3))}` : "";
+    const filteredItems = items.filter((item) => breedingRarityFilter === "all" || item.card.rarity_label === breedingRarityFilter);
+    summary.textContent = targets.length ? `${targets.length} 项目标 · 权重合计 ${Number(totalWeight.toFixed(3))}${items.length ? ` · 显示 ${filteredItems.length}/${items.length}` : ""}` : "";
     if (message) notice.textContent = message;
     else if (!targets.length) notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
     else if (totalWeight <= 0) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
     else if (!items.length) notice.textContent = "当前目标技能没有可计算的支援卡来源。";
+    else if (!filteredItems.length) notice.textContent = `${breedingRarityFilter} 稀有度下没有符合条件的推荐卡片。`;
     else notice.textContent = "";
-    if (!items.length) { list.innerHTML = ""; return; }
-    list.innerHTML = items.map((item, i) => {
+    if (!filteredItems.length) { list.innerHTML = ""; return; }
+    const maxScore = filteredItems[0].score;
+    list.innerHTML = filteredItems.map((item, i) => {
       const c = item.card, type = supportType(c), selected = st.breedingDeck.includes(c.id);
       const orderedContributions = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier));
       const matchesHtml = orderedContributions.map((x) => {
@@ -1287,7 +1292,6 @@ let dragSkillId = null;
         return `<span class="breeding-match" data-match-skill="${esc(x.sid)}" data-match-pool="${x.pool}" data-match-sources="${esc([x.training ? "training" : "", x.event ? "event" : ""].filter(Boolean).join(","))}"><span class="breeding-match-tier tier-${tier.tone}">${x.tier}</span><span class="breeding-match-name">${esc(x.name)}</span><span class="breeding-match-source">${sources} · 启发池 ${x.pool}</span>${x.multiplier > 1 ? `<span class="breeding-match-bonus">金事件×2</span>` : ""}</span>`;
       }).join("");
       const detail = orderedContributions.map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
-      const maxScore = items[0].score;
       const barWidth = Math.max(4, Math.min(100, (item.score / maxScore) * 100));
       return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><span class="breeding-matches">${matchesHtml}</span></span><span class="breeding-score"><b>${item.score.toFixed(3)}</b><i><em style="width:${barWidth.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
     }).join("");
@@ -1575,6 +1579,15 @@ let dragSkillId = null;
     const rm = e.target.closest("[data-breeding-remove]"); if (rm) { closeRecPopover(); st.breedingDeck = st.breedingDeck.filter((id) => id !== rm.dataset.breedingRemove); saveRecState(); drawBreedingDeck(); drawBreedingSuggestions(); return; }
     const open = e.target.closest("[data-breeding-open]"); if (open) { closeRecPopover(); openSupport(cardById.get(open.dataset.breedingOpen), 0); }
   });
+  document.getElementById("rec-breeding-filter").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-breeding-rarity]"); if (!btn) return;
+    breedingRarityFilter = btn.dataset.breedingRarity;
+    for (const b of document.querySelectorAll("#rec-breeding-filter [data-breeding-rarity]")) {
+      const active = b.dataset.breedingRarity === breedingRarityFilter;
+      b.classList.toggle("active", active); b.setAttribute("aria-pressed", active);
+    }
+    drawBreedingSuggestions();
+  });
   document.getElementById("rec-breeding-suggestions").addEventListener("click", (e) => {
     const row = e.target.closest("[data-breeding-suggest]"); if (!row) return;
     const cid = row.dataset.breedingSuggest;
@@ -1598,22 +1611,35 @@ let dragSkillId = null;
   // Drag a skill row onto another tier block to move it. The skill's manual
   // satisfied mark and rarity background are preserved; tone outline recalculates.
   const tiersEl = document.getElementById("rec-tiers");
+  const clearDropIndicators = () => tiersEl.querySelectorAll(".tier-row.drag-over, .tier-skill.drop-before, .tier-skill.drop-after").forEach((x) => x.classList.remove("drag-over", "drop-before", "drop-after"));
+  const dropPlacement = (e) => {
+    const zone = e.target.closest("[data-tier-drop]"); if (!zone) return null;
+    const row = e.target.closest(".tier-skill");
+    if (row && row.dataset.tierRow === dragSkillId) return { zone, row: null, after: false, self: true };
+    let after = false;
+    if (row) { const rect = row.getBoundingClientRect(); after = e.clientY > rect.top + rect.height / 2; }
+    return { zone, row, after, self: false };
+  };
   tiersEl.addEventListener("dragstart", (e) => {
     const row = e.target.closest(".tier-skill"); if (!row) return;
+    clearDropIndicators();
     dragSkillId = row.dataset.tierRow;
     row.classList.add("dragging");
     if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragSkillId); }
   });
   tiersEl.addEventListener("dragover", (e) => {
-    const zone = e.target.closest("[data-tier-drop]"); if (!zone || !dragSkillId) return;
+    if (!dragSkillId) return;
+    const place = dropPlacement(e); if (!place) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    tiersEl.querySelectorAll("[data-tier-drop].drag-over").forEach((x) => { if (x !== zone) x.classList.remove("drag-over"); });
-    zone.classList.add("drag-over");
+    clearDropIndicators();
+    if (place.self) return;
+    if (place.row) place.row.classList.add(place.after ? "drop-after" : "drop-before");
+    else place.zone.classList.add("drag-over");
   });
   tiersEl.addEventListener("dragleave", (e) => {
     const zone = e.target.closest("[data-tier-drop]");
-    if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove("drag-over");
+    if (zone && !zone.contains(e.relatedTarget)) { zone.classList.remove("drag-over"); zone.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after")); }
   });
   tiersEl.addEventListener("drop", (e) => {
     const zone = e.target.closest("[data-tier-drop]"); if (!zone) return;
@@ -1621,13 +1647,18 @@ let dragSkillId = null;
     const sid = dragSkillId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
     const targetTier = zone.dataset.tierDrop;
     const sourceTier = REC_TIERS.find((t) => st.tiers[t.id].includes(sid));
+    const targetRow = e.target.closest(".tier-skill"), targetSid = targetRow ? targetRow.dataset.tierRow : null;
+    let after = false;
+    if (targetSid && targetSid !== sid) { const rect = targetRow.getBoundingClientRect(); after = e.clientY > rect.top + rect.height / 2; }
     dragSkillId = null;
-    if (!sid || !sourceTier || sourceTier.id === targetTier) { drawTiers(); return; }
+    if (!sid || !sourceTier || targetSid === sid) { drawTiers(); return; }
     st.tiers[sourceTier.id] = st.tiers[sourceTier.id].filter((x) => x !== sid);
-    st.tiers[targetTier].push(sid);
+    const targetList = st.tiers[targetTier];
+    if (targetSid && targetList.includes(targetSid)) targetList.splice(targetList.indexOf(targetSid) + (after ? 1 : 0), 0, sid);
+    else targetList.push(sid);
     saveRecState(); closeRecPopover(); drawTiers();
   });
-  tiersEl.addEventListener("dragend", () => { dragSkillId = null; drawTiers(); });
+  tiersEl.addEventListener("dragend", () => { dragSkillId = null; clearDropIndicators(); drawTiers(); });
   drawWeights(); drawDeck(); drawBreedingDeck(); drawTiers();
 }
 

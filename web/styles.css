@@ -851,3 +851,22 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .picker-filter-footer .clear-btn { padding: 1px 3px; font-size: 11.5px; line-height: 1.5; }
 .picker-filter-footer .summary-row { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 11.5px; gap: 4px; }
 .picker-modal .picker-body > .picker-footer { margin-top: 6px; padding: 6px 3px 5px; font-size: 11.5px; }
+
+/* Section-3 recommendation rarity filter. */
+.breeding-filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; }
+.breeding-filter-label { color: #74796f; font-size: 10.5px; margin-right: 1px; }
+.breed-rarity-btn { display: inline-grid; place-items: center; min-width: 36px; height: 27px; padding: 1px 8px; border: 1px solid #d8cfc0; border-radius: 7px; background: #fffdf8; color: #5c5548; font-size: 10.5px; font-weight: 700; line-height: 1; cursor: pointer; }
+.breed-rarity-btn:hover { border-color: #8cb8ae; background: #f4faf8; }
+.breed-rarity-btn.active { border-color: #1a8977; background: #e1f3ee; color: #125e52; box-shadow: 0 0 0 1px rgba(26,137,119,.18); }
+.breed-filter-rarity { width: auto; height: 17px; }
+
+/* Tier status: thick colored border (not a background fill); hover stays inside it. */
+.tier-skill { border-width: 3px; border-style: solid; border-color: #d7d0c0; outline: none; }
+.tier-skill.state-red { border-color: #c24a3e; outline: none; background: #fff; color: #39352f; }
+.tier-skill.state-blue { border-color: #2a74c3; outline: none; background: #fff; color: #39352f; }
+.tier-skill.state-green { border-color: #239164; outline: none; background: #fff; color: #39352f; }
+.tier-skill .tier-skill-name:hover { filter: brightness(.975); }
+
+/* Drag ordering: a clear insertion bar above/below the hovered skill row. */
+.tier-skill.drop-before { position: relative; z-index: 3; box-shadow: 0 -4px 0 0 #158c78, 0 -6px 0 1px rgba(21,140,120,.18); }
+.tier-skill.drop-after { position: relative; z-index: 3; box-shadow: 0 4px 0 0 #158c78, 0 6px 0 1px rgba(21,140,120,.18); }
