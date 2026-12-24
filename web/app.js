@@ -1,5 +1,6 @@
 /* Uma Planner — dependency-free Simplified Chinese data browser. */
 import { T2S } from "./t2s.js";
+import { S2T_CHARS, S2T_PHRASES, S2T_MAX } from "./s2t.js";
 
 const DATA = new URL("../data/", import.meta.url);
 const view = document.getElementById("view");
@@ -53,12 +54,135 @@ const PAGE_SUPPORTS = 24;
 const PAGE_TRAINEES = 25;
 const PAGE_EVENTS = 40;
 
+/* ---------------------------------------------------- site language / server */
+const SITE_PREFS_KEY = "umaplanner.preferences.v1";
+const sitePrefs = loadSitePrefs();
+function loadSitePrefs() {
+  try {
+    const p = JSON.parse(window.localStorage.getItem(SITE_PREFS_KEY) || "null");
+    return { language: p && p.language === "zh-TW" ? "zh-TW" : "zh-CN", server: "zh-CN" };
+  } catch { return { language: "zh-CN", server: "zh-CN" }; }
+}
+function saveSitePrefs() { try { window.localStorage.setItem(SITE_PREFS_KEY, JSON.stringify(sitePrefs)); } catch { /* storage optional */ } }
+
+// Server data is always SC (the only supported server). UI chrome is translated
+// at the DOM layer only when site language = zh-TW. Whole text nodes equal to a
+// loaded data value are protected, as are data tables and entry controls.
+const rawServerTerms = new Set();
+function registerRawTerms(name, data) {
+  if (!Array.isArray(data)) return;
+  const add = (value) => { if (typeof value === "string" && value.length > 1 && /[\u3400-\u9fff]/.test(value)) rawServerTerms.add(value.trim()); };
+  if (name === "skills.json") {
+    for (const s of data) { add(s.name); add(s.description); }
+  } else if (name === "support_cards.json") {
+    for (const c of data) {
+      add(c.name); add(c.chara_name);
+      for (const list of [c.event_skills, c.training_skills, c.granted_skills]) for (const s of list || []) add(s.name);
+    }
+  } else if (name === "trainees.json") {
+    for (const t of data) {
+      add(t.display_name); add(t.costume_name); add(t.chara_name);
+      for (const s of [...(t.learnable_skills || []), ...(t.evolution_skills || [])]) add(s.name);
+      for (const v of t.rarity_variants || []) add(v.skill_set_skill_name);
+    }
+  } else if (name === "characters.json") {
+    for (const c of data) { add(c.name); add(c.intro); add(c.tagline); }
+  } else if (name === "events.json") {
+    for (const e of data) { add(e.name); add(e.clean_name); }
+  }
+}
+function toTraditionalUi(text) {
+  const s = String(text); let out = "";
+  for (let i = 0; i < s.length;) {
+    let matched = false;
+    for (let len = Math.min(S2T_MAX, s.length - i); len >= 2; len--) {
+      const phrase = s.slice(i, i + len), value = S2T_PHRASES[phrase];
+      if (value !== undefined) { out += value; i += len; matched = true; break; }
+    }
+    if (!matched) { const ch = s[i]; out += S2T_CHARS[ch] || ch; i += 1; }
+  }
+  return out;
+}
+const i18nTextOriginal = new Map();
+const i18nAttrOriginal = new Map();
+function i18nSkipText(node) {
+  const p = node.parentElement; if (!p) return true;
+  if (p.closest("script,style,textarea,[data-i18n-raw],.skill-info-table td")) return true;
+  return rawServerTerms.has(node.nodeValue.trim());
+}
+function translateTextNode(node) {
+  if (sitePrefs.language !== "zh-TW" || i18nTextOriginal.has(node) || !node.nodeValue || i18nSkipText(node)) return;
+  const original = node.nodeValue, converted = toTraditionalUi(original);
+  if (converted === original) return;
+  i18nTextOriginal.set(node, original);
+  node.nodeValue = converted;
+}
+function translatePlaceholder(el) {
+  if (sitePrefs.language !== "zh-TW" || !el.hasAttribute || !el.hasAttribute("placeholder")) return;
+  const original = el.getAttribute("placeholder");
+  let bucket = i18nAttrOriginal.get(el);
+  if (!bucket) { bucket = new Map(); i18nAttrOriginal.set(el, bucket); }
+  if (bucket.has("placeholder")) return;
+  const converted = toTraditionalUi(original);
+  if (converted === original) return;
+  bucket.set("placeholder", original);
+  el.setAttribute("placeholder", converted);
+}
+function translateSubtree(root) {
+  if (sitePrefs.language !== "zh-TW" || !root) return;
+  if (root.nodeType === Node.TEXT_NODE) { translateTextNode(root); return; }
+  if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+  if (root.nodeType === Node.ELEMENT_NODE) translatePlaceholder(root);
+  if (root.querySelectorAll) root.querySelectorAll("[placeholder]").forEach(translatePlaceholder);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node; while ((node = walker.nextNode())) translateTextNode(node);
+}
+function restoreSiteTranslations() {
+  for (const [node, original] of i18nTextOriginal) if (node.isConnected) node.nodeValue = original;
+  for (const [el, bucket] of i18nAttrOriginal) if (el.isConnected) for (const [attr, original] of bucket) el.setAttribute(attr, original);
+  i18nTextOriginal.clear(); i18nAttrOriginal.clear();
+}
+const i18nObserver = new MutationObserver((mutations) => {
+  if (sitePrefs.language !== "zh-TW") return;
+  for (const m of mutations) {
+    if (m.type === "childList") m.addedNodes.forEach(translateSubtree);
+    else if (m.type === "characterData") translateTextNode(m.target);
+    else if (m.type === "attributes" && m.attributeName === "placeholder") translatePlaceholder(m.target);
+  }
+});
+function setSiteLanguage(language) {
+  sitePrefs.language = language === "zh-TW" ? "zh-TW" : "zh-CN";
+  sitePrefs.server = "zh-CN";
+  saveSitePrefs();
+  document.documentElement.lang = sitePrefs.language === "zh-TW" ? "zh-Hant" : "zh-CN";
+  const languageSelect = document.getElementById("site-language"), serverSelect = document.getElementById("site-server");
+  if (languageSelect) languageSelect.value = sitePrefs.language;
+  if (serverSelect) serverSelect.value = sitePrefs.server;
+  if (sitePrefs.language === "zh-TW") translateSubtree(document.documentElement); else restoreSiteTranslations();
+  if (sitePrefs.language === "zh-TW") translatePlaceholder(document.getElementById("site-language"));
+}
+function initSiteOptions() {
+  const languageSelect = document.getElementById("site-language"), serverSelect = document.getElementById("site-server");
+  if (languageSelect) {
+    languageSelect.value = sitePrefs.language;
+    languageSelect.addEventListener("change", () => setSiteLanguage(languageSelect.value));
+  }
+  if (serverSelect) {
+    serverSelect.value = "zh-CN";
+    serverSelect.addEventListener("change", () => { sitePrefs.server = "zh-CN"; serverSelect.value = "zh-CN"; saveSitePrefs(); });
+  }
+  i18nObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder"] });
+  document.documentElement.lang = sitePrefs.language === "zh-TW" ? "zh-Hant" : "zh-CN";
+  if (sitePrefs.language === "zh-TW") translateSubtree(document.documentElement);
+}
+
 async function load(name) {
   if (!cache.has(name)) {
     const promise = fetch(new URL(name, DATA)).then((r) => {
       if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
       return r.json();
     });
+    promise.then((data) => registerRawTerms(name, data));
     cache.set(name, promise);
   }
   return cache.get(name);
@@ -1706,4 +1830,5 @@ async function route() {
 
 if (!location.hash || location.hash === "#/" || location.hash === "#") history.replaceState(null, "", "#/recommend");
 window.addEventListener("hashchange", route);
+initSiteOptions();
 route();

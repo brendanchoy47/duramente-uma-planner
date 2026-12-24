@@ -92,6 +92,44 @@ class LocalAssetTests(unittest.TestCase):
         self.assertEqual(convert("不遺餘力"), "不遗余力")
         self.assertGreater(len(mapping), 3000)
 
+    def test_traditional_ui_map_and_language_server_options(self):
+        text = (ROOT / "web" / "s2t.js").read_text(encoding="utf-8")
+        import re
+        chars = json.loads(re.search(r"S2T_CHARS = (\{.*?\});", text).group(1))
+        phrases = json.loads(re.search(r"S2T_PHRASES = (\{.*?\});", text).group(1))
+        max_len = int(re.search(r"S2T_MAX = (\d+);", text).group(1))
+
+        def convert(value):
+            out, i = "", 0
+            while i < len(value):
+                for size in range(min(max_len, len(value) - i), 1, -1):
+                    phrase = value[i:i + size]
+                    if phrase in phrases:
+                        out += phrases[phrase]
+                        i += size
+                        break
+                else:
+                    out += chars.get(value[i], value[i])
+                    i += 1
+            return out
+
+        self.assertEqual(convert("数据浏览器 · 简体中文"), "數據瀏覽器 · 簡體中文")
+        self.assertEqual(convert("赛马娘"), "賽馬娘")
+        self.assertEqual(convert("战马配卡"), "戰馬配卡")
+        self.assertEqual(convert("触发条件"), "觸發條件")
+        self.assertEqual(convert("短距离 长距离"), "短距離 長距離")
+        self.assertEqual(convert("服务器"), "服務器")
+        self.assertEqual(chars.get("为"), "為")  # TWVariants chooses conventional 為, not 爲.
+        self.assertEqual(chars.get("启"), "啟")
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        language = re.search(r'<select id="site-language"[^>]*>(.*?)</select>', html)
+        server = re.search(r'<select id="site-server"[^>]*>(.*?)</select>', html)
+        self.assertIsNotNone(language)
+        self.assertIsNotNone(server)
+        self.assertEqual(re.findall(r'value="([^"]+)"', language.group(1)), ["zh-CN", "zh-TW"])
+        self.assertEqual(re.findall(r'value="([^"]+)"', server.group(1)), ["zh-CN"])
+        self.assertIn("简体中文服", server.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()
