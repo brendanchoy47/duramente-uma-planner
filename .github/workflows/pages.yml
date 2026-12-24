@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Keep deployment dormant while the repository is private; going public
+    # makes subsequent pushes (or a manual run) eligible to publish.
+    if: ${{ !github.event.repository.private }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
