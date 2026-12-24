@@ -41,6 +41,29 @@ class LocalAssetTests(unittest.TestCase):
         for cid in card_ids:
             self.assertEqual(png_size((ASSETS / "support" / f"{cid}.png").read_bytes()), (200, 267))
 
+    def test_localized_trainee_thumbnails_are_local_pngs(self):
+        manifest = json.loads((ASSETS / "uma_manifest.json").read_text(encoding="utf-8"))
+        files = {p.stem for p in (ASSETS / "uma").glob("*.png")}
+        self.assertEqual(len(files), 159)
+        self.assertEqual(set(manifest["images"]), files)
+        trainees = json.loads((ROOT / "data" / "trainees.json").read_text(encoding="utf-8"))
+        localized = {t["id"] for t in trainees if t["has_cn_costume_name"]}
+        self.assertEqual(localized - files, {"9100101", "9101101"})
+        self.assertTrue(files <= localized)
+        for tid in files:
+            self.assertEqual(png_size((ASSETS / "uma" / f"{tid}.png").read_bytes()), (100, 109))
+
+    def test_generated_t2s_search_map_covers_examples(self):
+        text = (ROOT / "web" / "t2s.js").read_text(encoding="utf-8")
+        prefix = "export const T2S = "
+        mapping = json.loads(text[text.index(prefix) + len(prefix): text.rindex(";")])
+        convert = lambda s: "".join(mapping.get(ch, ch) for ch in s)
+        self.assertEqual(convert("順時針○"), "顺时针○")
+        self.assertEqual(convert("無聲鈴鹿"), "无声铃鹿")
+        self.assertEqual(convert("特別周"), "特别周")
+        self.assertEqual(convert("不遺餘力"), "不遗余力")
+        self.assertGreater(len(mapping), 3000)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,9 @@ parser.
 - [x] Explicit bidirectional skill ↔ support-card and skill ↔ trainee relation tables
 - [x] Local shared skill icons (92 files, reused across 1,289 skills) and all 362 card portraits
 - [x] Compact image-first skill and support-card search pages with pill filters and icon filters
+- [x] Art-first uma browser using 159 local head-shot thumbnails (161 localized records; 2 fall back to initials)
+- [x] Traditional ↔ Simplified query normalization for every active search box (OpenCC character map)
+- [x] Clickable skill acquisition info in skill/card/trainee dialogs and a tier-list + planned-deck recommender
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Further recommender quality (training value, scenarios, clearer probability semantics)
 
@@ -39,6 +42,8 @@ uma-planner/
   web/                         static Simplified Chinese data browser
   web/assets/skills/           shared 64px skill icons, named by raw icon_id
   web/assets/support/          SC support-card portrait thumbnails, named by card ID
+  web/assets/uma/              trainee head-shot thumbnails, named by card_data/trainee ID
+  web/t2s.js                   generated Traditional→Simplified character map for search
 ```
 
 ## Commands
@@ -119,27 +124,44 @@ buttons, then icon+name tiles. The support-card search is an art-first portrait
 grid with rarity and coloured type buttons; clicking art opens the detailed
 training-effect and skill-source dialog.
 
-## Recommender (initial)
+## Recommender v2 · tier list + planned deck
 
-`#/recommend` in the website is a dependency-free, equal-weight skill coverage
-ranker. Pick target skills; each card is scored by how many distinct targets
-appear in its event/training lists. Ties: event-skill hits, then rarity. Each
-result explains matched skills and whether they come from event or training
-lists. It is deliberately labelled as candidate filtering, not an optimal
-deck: training stat value, skill power/probability, limit-break cost and deck
-constraints are not modelled yet.
+`#/recommend` is now a compact practical workspace with saved local state:
+
+1. **Tier-list selector:** T0 必须学会 / T1 高优先级 / T2 不错. Add skills via the same image+name icon grid used by the skill browser. Tiers, planned deck, manual "satisfied" marks and settings persist in `localStorage`.
+2. **Planned 6-card deck:** choose all six cards together in one art-first multi-select picker (filter/search, selection order badges, maximum-six guard). Clicking a planned thumbnail opens card info.
+3. **Status colours:** red = not currently covered by the planned deck; blue = covered by at least one planned card's event or training skill list; green = user clicked the skill to mark it satisfied. Clicking again toggles the manual mark off, returning to automatic red/blue.
+4. **How to obtain:** clicking a skill opens a near-cursor popover and toggles its green mark. UMA sources appear first (featured/intrinsic then learnable); support cards follow, sorted by a heuristic accessibility index. Cards and umas in the popover are clickable buttons opening their info dialogs, and “查看技能详情” opens the full skill modal.
+5. **Gear / advanced settings:** event trigger chance defaults to **20%**, expected hints per run defaults to **2**, both adjustable. For a card listing the target:
+   - training-hint index = `hints_per_run / number_of_training_skills_on_that_card`;
+   - event index = `event_chance` if listed as an event skill;
+   - both sources add together. Example: `启发 2/9 + 事件 20% = 0.422`.
+   - UMA sources always rank first. This is a transparent ranking heuristic, not a measured drop probability or guarantee.
+
+The same acquisition list, with clickable cards/umas, is embedded in the general skill info dialog. Support-card event/training skill tags and trainee learnable skills are clickable too.
+
+## Bilingual search
+
+Every active search box runs queries through a generated OpenCC `TSCharacters.txt`
+character map (`web/t2s.js`, Apache-2.0 source saved in the raw snapshot). SC data
+is never rewritten; only the query/haystack comparison is folded. Examples that
+work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別周 → 特别周`,
+`不遺餘力 → 不遗余力`.
 
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds; all **27 Python tests pass** (including PNG asset integrity checks).
+- Fresh rebuild succeeds; all **29 Python tests pass** (including PNG asset integrity and T2S mapping checks).
 - A jsdom interaction smoke test rendered every route, verified all 1,289 skill
   tiles use shared local icons, exercised all six skill-class filters and the
   92-icon filter, checked all 362 portrait tiles and rarity/type filters, opened
   detail dialogs, switched a card to Lv50 at max break, confirmed event option
   text, and exercised the recommender: three targets returned 24 candidate
-  cards with the expected top pick and source labels.
+  cards with the expected top pick and source labels. The v2 smoke test checks
+  traditional queries, uma portrait tiles, tier selectors, deck multi-select,
+  red/blue/green transitions, acquisition ordering, score recalculation after
+  settings change (`0.42 → 0.94` for 30043 on 不遗余力), clickable cross-links and persistence.
 
 ## Data rules
 
