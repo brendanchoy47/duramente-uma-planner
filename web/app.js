@@ -1260,7 +1260,7 @@ let dragSkillId = null;
         const multiplier = target.skill.rarity_class === "gold" && rel.sources.includes("event") ? 2 : 1;
         const contribution = target.weight * multiplier * access.total;
         item.rawScore += contribution; item.covered += 1; item.tiers[target.tier] += 1;
-        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, multiplier, probability: access.total, contribution });
+        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, multiplier, probability: access.total, contribution, training: access.training, event: access.event, pool: access.pool });
       }
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
@@ -1280,12 +1280,16 @@ let dragSkillId = null;
     if (!items.length) { list.innerHTML = ""; return; }
     list.innerHTML = items.map((item, i) => {
       const c = item.card, type = supportType(c), selected = st.breedingDeck.includes(c.id);
-      const hasGoldEventBonus = item.contributions.some((x) => x.multiplier > 1);
-      const hitText = REC_TIERS.filter((t) => item.tiers[t.id]).map((t) => `${t.id}×${item.tiers[t.id]}`).join(" · ") + (hasGoldEventBonus ? " · 金事件×2" : "");
-      const detail = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier)).map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
+      const orderedContributions = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier));
+      const matchesHtml = orderedContributions.map((x) => {
+        const tier = REC_TIERS.find((t) => t.id === x.tier);
+        const sources = x.event ? `事件${x.training ? "＋启发" : ""}` : "启发";
+        return `<span class="breeding-match" data-match-skill="${esc(x.sid)}" data-match-pool="${x.pool}" data-match-sources="${esc([x.training ? "training" : "", x.event ? "event" : ""].filter(Boolean).join(","))}"><span class="breeding-match-tier tier-${tier.tone}">${x.tier}</span><span class="breeding-match-name">${esc(x.name)}</span><span class="breeding-match-source">${sources} · 启发池 ${x.pool}</span>${x.multiplier > 1 ? `<span class="breeding-match-bonus">金事件×2</span>` : ""}</span>`;
+      }).join("");
+      const detail = orderedContributions.map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
       const maxScore = items[0].score;
       const barWidth = Math.max(4, Math.min(100, (item.score / maxScore) * 100));
-      return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><small>命中 ${hitText}</small></span><span class="breeding-score"><b>${item.score.toFixed(3)}</b><i><em style="width:${barWidth.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
+      return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><span class="breeding-matches">${matchesHtml}</span></span><span class="breeding-score"><b>${item.score.toFixed(3)}</b><i><em style="width:${barWidth.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
     }).join("");
   }
 
