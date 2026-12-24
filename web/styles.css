@@ -684,3 +684,11 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .modal-card-icons .ui-type-icon { width: 26px; height: 26px; border-radius: 6px; }
 .inline-rarity-icon { height: 22px; width: auto; }
 .inline-type-icon { width: 26px; height: 26px; border-radius: 6px; }
+
+/* Compact support-card detail: same two-column table language as skill info. */
+.modal-support-icon { flex: none; width: 46px; height: 61px; border-radius: 7px; object-fit: cover; box-shadow: 0 2px 9px rgba(0,0,0,.25); }
+.support-detail-body { padding-top: 17px; }
+.support-info-table th { width: 112px; }
+.support-info-table td { vertical-align: middle; min-height: 38px; padding-top: 8px; padding-bottom: 8px; }
+.support-skill-list { gap: 5px; }
+.support-info-table .uma-skill-btn { font-size: 12px; }

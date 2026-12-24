@@ -237,6 +237,15 @@ const SKILL_PROPERTY_ROWS = [
   { key: "phase", field: "phases", label: "阶段", values: ["前期", "中期", "后期", "冲刺", "最终弯道", "最终直线"] },
 ];
 
+// Reduced icon filters used by the tier skill selector, matching the 18
+// reference icons. Order follows the screenshot: six green, special road icon,
+// blue, orange, then red. Values are the representative raw icon IDs.
+const SELECTOR_ICON_IDS = [
+  "10011", "10021", "10031", "10041", "10051", "10061", "40012",
+  "20021", "20011", "20041", "20051", "20061", "20091",
+  "30011", "30021", "30041", "30051", "30071",
+];
+
 // Mapping checked against raw SC codes and the wiki's Japanese rarity labels:
 // rarity 1 (普通) = white, rarity 2 (传说) = gold, rarity 6 + evolution table = evolved,
 // rarity 3/4/5 category 5 = character uniques, rarity 1 category 5 = inherited uniques.
@@ -513,7 +522,7 @@ function supportTile(card) {
   </button>`;
 }
 
-function openSupport(card, grade = 0) {
+function openSupportLegacy(card, grade = 0) {
   const te = card.training_effects;
   const totals = te.totals_by_break.find((x) => x.grade === grade);
   const standard = te.unique_effect?.standard || [];
@@ -553,6 +562,33 @@ function openSupport(card, grade = 0) {
       ` : `<div class="notice info"><strong>来源未列出技能：</strong>该卡的 Wiki 支援卡页面明确列出“无事件技能、无训练技能”（或对应属性为空）。这是来源记录本身为空；原始 <code>skill_set_id</code>（${esc(card.skill_set_id_raw)}）仍未解析。</div>`}
     </div>`);
   modalRoot.querySelectorAll("[data-break]").forEach((btn) => btn.addEventListener("click", () => openSupport(card, Number(btn.dataset.break))));
+  modalRoot.querySelectorAll("[data-open-skill]").forEach((btn) => btn.addEventListener("click", () => openSkill(btn.dataset.openSkill)));
+}
+
+async function openSupport(card) {
+  const skills = await load("skills.json");
+  const byId = new Map(skills.map((s) => [s.id, s]));
+  const skillChip = (entry) => {
+    const s = byId.get(entry.skill_id);
+    if (s) return `<button type="button" class="tag link-tag uma-skill-btn rarity-skin-${skillRaritySkin(s)}" data-open-skill="${esc(s.id)}" title="查看 ${esc(s.name)}"><img src="assets/skills/${esc(s.icon_id)}.png" width="22" height="22" alt="" loading="lazy"><span>${esc(s.name)}</span><span class="arrow">↗</span></button>`;
+    const skin = entry.rarity_class || "white", icon = entry.icon_id ? `assets/skills/${esc(entry.icon_id)}.png` : "";
+    return `<span class="tag uma-skill-btn rarity-skin-${esc(skin)}" title="当前技能详情表未收录"><img src="${icon}" width="22" height="22" alt="" loading="lazy" onerror="this.style.display='none'"><span>${esc(entry.name || "未知技能")}</span></span>`;
+  };
+  const skillCell = (list) => list.length ? `<div class="tag-list support-skill-list">${list.map(skillChip).join("")}</div>` : `<span class="muted-dash">—</span>`;
+  const rows = [
+    ["稀有度", rarityIcon(card.rarity_label, "inline-rarity-icon")],
+    ["训练类型", typeIcon(supportType(card), "inline-type-icon")],
+    ["事件技能", skillCell(card.event_skills)],
+    ["训练技能", skillCell(card.training_skills)],
+  ];
+  openModal(`
+    <div class="modal-head ${card.rarity_label === "SSR" ? "gold" : ""}">
+      <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+      <div class="modal-title-with-icon"><img class="modal-support-icon" src="assets/support/${esc(card.id)}.png" width="46" height="61" alt=""><h2>${esc(card.name)}</h2></div>
+    </div>
+    <div class="modal-body support-detail-body">
+      <table class="skill-info-table support-info-table"><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</tbody></table>
+    </div>`);
   modalRoot.querySelectorAll("[data-open-skill]").forEach((btn) => btn.addEventListener("click", () => openSkill(btn.dataset.openSkill)));
 }
 
@@ -1102,7 +1138,7 @@ async function renderRecommend() {
   function openSkillPicker(tierId) {
     closeRecPopover();
     const local = { q: "", group: "all", icon: "all", style: "all", distance: "all", ground: "all", phase: "all" };
-    const icons = iconFamilies(skills);
+    const icons = SELECTOR_ICON_IDS.map((id) => ({ family: skillIconFamily(id), rep: id, count: skills.filter((s) => skillIconFamily(s.icon_id) === skillIconFamily(id)).length }));
     openModal(`
       <div class="modal-head plain"><button class="modal-close" data-close type="button" aria-label="关闭">×</button><h2>选择技能加入 ${tierId}</h2><div class="modal-sub">${esc(REC_TIERS.find((t) => t.id === tierId).sub)} · 可连续选择多个</div></div>
       <div class="modal-body picker-body">

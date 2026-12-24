@@ -27,7 +27,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.6.0")
+        self.assertEqual(self.manifest["schema_version"], "0.7.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -202,6 +202,10 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(tree["event_skills"][0]["skill_id"], "202992")
         self.assertEqual(tree["event_skills"][0]["name"], "直线赛道○")
         self.assertFalse(tree["event_skills"][0]["in_sc_skill_table"])
+        # Unresolved references still carry enough presentation metadata for the
+        # icon/rarity chip style used in the compact card table.
+        self.assertEqual(tree["event_skills"][0]["rarity_class"], "white")
+        self.assertEqual(tree["event_skills"][0]["icon_id"], "10011")
         self.assertEqual(tree["skill_evidence"]["unresolved_skill_ids"], ["202992"])
         # The source explicitly renders no event/training skills for this BD-bonus card.
         none_card = self.by_support["30189"]
@@ -209,6 +213,11 @@ class CanonicalDatabaseTests(unittest.TestCase):
         self.assertEqual(none_card["granted_skills_status"], "none_listed_by_source")
         # Japanese card name is preserved as a locale layer.
         self.assertTrue(self.by_support["30002"]["name_jp"].startswith("【輝く景色の"))
+        card30002 = self.by_support["30002"]
+        self.assertEqual(card30002["event_skills"][0]["rarity_class"], "white")
+        self.assertEqual(card30002["event_skills"][0]["icon_id"], "10011")
+        gold_ref = next(s for s in self.by_support["30001"]["event_skills"] if s["skill_id"] == "200511")
+        self.assertEqual((gold_ref["name"], gold_ref["rarity_class"], gold_ref["icon_id"]), ("全神贯注", "gold", "20012"))
 
     def test_trainee_join_example_and_null_names(self):
         t = {x["id"]: x for x in self.trainees}

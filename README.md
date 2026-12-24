@@ -34,6 +34,7 @@ parser.
 - [x] Uma detail includes a separate pink 进化技能 row with icons; all learnable/evolution icons are local
 - [x] Skill selector supports multiple selections with toggle-off, moving between tiers, and an explicit Done button
 - [x] Original-style SSR/SR/R and seven training-type icons stored locally and used in place of compact text badges
+- [x] Tier skill selector reduced to 18 reference icon filters; support-card dialog rebuilt as a compact four-row table with icon/colour skill chips
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
@@ -201,14 +202,22 @@ The reference artwork was matched to GameTora's public support-list icons (the s
 
 They visually replace the compact text badges on support-card tiles, card-selector tiles, rarity/type filter buttons, support-card dialog header/info cells, and acquisition card rows (both the skill dialog and recommender popup). Text remains only as accessible `alt`/`aria-label`/`title`, not as visible duplicate captions.
 
+### Reduced selector filters and support-card table (schema 0.7.0)
+
+- **Tier skill selector:** now offers exactly **18 icon filters** matching the reference strip and GameTora's skill filter list, plus the local special road icon `40012` shown in the reference: `10011, 10021, 10031, 10041, 10051, 10061, 40012, 20021, 20011, 20041, 20051, 20061, 20091, 30011, 30021, 30041, 30051, 30071` (representative raw IDs, one per family). The broader skill-search page keeps its 39-family filters.
+- **Support-card dialog:** now uses the same green label/value table language as the skill table, with four planner-relevant rows only: 稀有度 (local badge icon), 训练类型 (local type icon), 事件技能 and 训练技能. The header keeps the card name and adds the local card portrait as its icon.
+- Skill lists in the card dialog are compact icon chips with name and rarity background (white/gold/pink/rainbow classes). Clicking a known chip opens the skill table. Unresolved reference `202992` now also carries `rarity_class=white`, `icon_id=10011` from the raw definition, so it is styled and iconified without pretending it has a full skill detail page.
+- Removed from the support dialog: Japanese name, visible card/skill IDs, 支援角色, training-bonus break tabs, Lv1–50 effect curves, unique-effect section, and the long source explanation. Canonical training-effect data remains available for future planner calculations.
+
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds (schema **0.6.0**); all **32 Python tests pass**, including skill-property/display-fact assertions, rarity classes/evolution mappings, all 94 skill-icon assets, the 10 card UI icon assets, PNG integrity and T2S mapping.
+- Fresh rebuild succeeds (schema **0.7.0**); all **32 Python tests pass**, including skill-property/display-fact assertions, rarity classes/evolution mappings, support-card skill presentation metadata, all 94 skill-icon assets, the 10 card UI icon assets, PNG integrity and T2S mapping.
 - Latest jsdom regression confirms: 養馬規劃 is first and default; 清除筛选 is left-below property buttons and resets; skill dialog has exactly the 14 requested rows with expected 居中直线◎ values and no evaluation/technical rows; card picker defaults SSR185 and is category sorted; filter reset returns SSR; selection reset works; Uma detail keeps/highlights only requested skill information.
 - Schema 0.6 regression confirms: both card surfaces default SSR185 and order type then SSR/SR/R; prerequisite white and unlock gold classes; Uma own/inherited rainbow, six white + three gold learnable chips, no rank text, separate two-item pink evolution row; selector keeps modal open for 3 adds, toggles one off, persists, and 完成 closes it.
 - Card-icon regression confirms local image badges in support tiles, both filter rows, card dialog, skill-acquisition rows and popup rows; old text-badge spans are gone; SSR default/reset and sorting/binomial checks still pass.
+- Schema 0.7 regression confirms the selector has exactly 18 filters in screenshot order and the special road icon returns 大差距领跑; the support dialog has exactly four rows, icons/colored chips for all 11 skills on card 30002, gold chip styling on card 30001, clickable skill links, no visible JP names/IDs, and none of the removed sections or source note.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next sections (not implemented yet)

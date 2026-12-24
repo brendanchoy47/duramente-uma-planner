@@ -22,7 +22,7 @@ from .support_effects import (
     TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
 )
 
-SCHEMA_VERSION = "0.6.0"
+SCHEMA_VERSION = "0.7.0"
 DATA_DIR = ROOT / "data"
 
 
@@ -426,6 +426,10 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         raise ValueError(f"support cards without CN names: {missing[:10]}")
     skills_list, _ = build_skills()
     skill_by_id = {s["id"]: s for s in skills_list}
+    raw_skill_by_id: dict[str, Mapping[str, Any]] = {}
+    for raw_key in ("skills_jp", "skills_jp2"):
+        for row in table_rows(load_data(raw_key), "skill_data"):
+            raw_skill_by_id.setdefault(str(row["id"]), row)
     jp_map, _ = load_jp_skill_page_map()
     jp_by_id = {rec["skill_id"]: rec for rec in jp_map.values()}
     raw_smw = json.loads((FRESH_DIR / "smw_support_cards_raw.json").read_text(encoding="utf-8"))
@@ -451,11 +455,14 @@ def build_support_cards() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     def resolve_skill(skill_id: str) -> dict[str, Any]:
         canon = skill_by_id.get(skill_id)
         jp = jp_by_id.get(skill_id)
+        raw = raw_skill_by_id.get(skill_id)
         return {
             "skill_id": skill_id,
             "name": canon["name"] if canon else (jp or {}).get("wiki_name_cn"),
             "name_jp": (jp or {}).get("name_jp"),
             "in_sc_skill_table": canon is not None,
+            "rarity_class": canon["rarity_class"] if canon else (_rarity_class(_int(raw["rarity"]), _int(raw["skill_category"])) if raw is not None else None),
+            "icon_id": canon["icon_id"] if canon else (str(raw.get("icon_id", "")) if raw is not None and str(raw.get("icon_id", "0")) != "0" else None),
         }
 
     cards: list[dict[str, Any]] = []
