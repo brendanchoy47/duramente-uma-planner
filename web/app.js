@@ -40,7 +40,7 @@ function closeRecPopover() { const p = document.getElementById("rec-popover"); i
 document.addEventListener("click", (e) => {
   const p = document.getElementById("rec-popover");
   if (!p || p.hidden) return;
-  if (e.target.closest("#rec-popover") || e.target.closest("[data-tier-skill]")) return;
+  if (e.target.closest("#rec-popover") || e.target.closest("[data-tier-detail]")) return;
   closeRecPopover();
 });
 let renderToken = 0;
@@ -1075,7 +1075,8 @@ async function renderRecommend() {
 
   const skillCard = (c) => `<img src="assets/support/${esc(c.id)}.png" width="26" height="35" alt="" loading="lazy"><span>${esc(c.name)}</span>`;
   const skillToneClass = (sid) => `state-${st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red"}`;
-  let deckCoverage = new Set();
+let deckCoverage = new Set();
+let dragSkillId = null;
   function recomputeCoverage() {
     deckCoverage = new Set();
     for (const cid of st.deck) { const c = cardById.get(cid); if (c) for (const ref of c.granted_skills) deckCoverage.add(ref.skill_id); }
@@ -1118,19 +1119,18 @@ async function renderRecommend() {
     wrap.innerHTML = `<div class="tier-row tier-head"><div class="tier-label"></div><div class="tier-skills">目标技能 <span class="tier-count">${Object.values(st.tiers).reduce((a, b) => a + b.length, 0)} 项</span></div></div>` + REC_TIERS.map((tier) => {
       const chips = st.tiers[tier.id].map((sid) => {
         const s = skillById.get(sid); const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
-        return `<span class="tier-skill ${skillToneClass(sid)}"><button type="button" class="tier-skill-name" data-tier-skill="${esc(sid)}" title="查看获取途径与技能详情"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-check ${st.done.includes(sid) ? "active" : ""}" data-tier-done="${esc(sid)}" aria-label="标记 ${esc(s.name)} 为已满足" aria-pressed="${st.done.includes(sid)}" title="标记为已满足（绿）">✓</button><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}">×</button></span>`;
+        return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-drag-handle" aria-hidden="true" title="拖动到其他档位">⠿</span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色描边）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button></div>`;
       }).join("");
-      return `<div class="tier-row tier-${tier.tone}"><div class="tier-label"><div class="tier-title-line"><strong>${tier.title}</strong><button type="button" class="tier-add-btn" data-tier-add="${tier.id}" title="添加技能到 ${tier.title}" aria-label="添加技能到 ${tier.title}">＋</button></div><small>${tier.sub}</small></div><div class="tier-skills">${chips || `<span class="tier-empty">还没有技能</span>`}</div></div>`;
+      return `<div class="tier-row tier-${tier.tone}" data-tier-drop="${tier.id}"><div class="tier-label"><div class="tier-title-line"><strong>${tier.title}</strong><button type="button" class="tier-add-btn" data-tier-add="${tier.id}" title="添加技能到 ${tier.title}" aria-label="添加技能到 ${tier.title}">＋</button></div><small>${tier.sub}</small></div><div class="tier-skills">${chips || `<span class="tier-empty">还没有技能</span>`}</div></div>`;
     }).join("");
   }
   function refreshTierColors() {
-    // Update only name buttons in place so an open popover is not lost while toggling.
+    // Update only tone outlines/pressed state in place.
     for (const btn of document.querySelectorAll("[data-tier-skill]")) {
       const sid = btn.dataset.tierSkill; const chip = btn.closest(".tier-skill");
       const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
       chip.classList.remove("state-red", "state-blue", "state-green"); chip.classList.add(`state-${tone}`);
-      const check = chip.querySelector("[data-tier-done]"); const done = st.done.includes(sid);
-      check.classList.toggle("active", done); check.setAttribute("aria-pressed", done);
+      btn.setAttribute("aria-pressed", st.done.includes(sid));
     }
   }
 
@@ -1340,18 +1340,48 @@ async function renderRecommend() {
   document.getElementById("rec-tiers").addEventListener("click", (e) => {
     const add = e.target.closest("[data-tier-add]"); if (add) { openSkillPicker(add.dataset.tierAdd); return; }
     const rm = e.target.closest("[data-tier-remove]"); if (rm) { const sid = rm.dataset.tierRemove; for (const t of REC_TIERS) st.tiers[t.id] = st.tiers[t.id].filter((x) => x !== sid); st.done = st.done.filter((x) => x !== sid); saveRecState(); closeRecPopover(); drawTiers(); return; }
-    const doneBtn = e.target.closest("[data-tier-done]");
-    if (doneBtn) {
-      const sid = doneBtn.dataset.tierDone;
+    const toggle = e.target.closest("[data-tier-skill]");
+    if (toggle) {
+      const sid = toggle.dataset.tierSkill;
       if (st.done.includes(sid)) st.done = st.done.filter((x) => x !== sid); else st.done.push(sid);
       saveRecState(); recomputeCoverage(); refreshTierColors(); closeRecPopover(); return;
     }
-    const btn = e.target.closest("[data-tier-skill]");
-    if (btn) {
-      const sid = btn.dataset.tierSkill;
-      showObtainPopover(sid, btn, e.clientX, e.clientY);
-    }
+    const detail = e.target.closest("[data-tier-detail]");
+    if (detail) showObtainPopover(detail.dataset.tierDetail, detail, e.clientX, e.clientY);
   });
+  // Drag a skill row onto another tier block to move it. The skill's manual
+  // satisfied mark and rarity background are preserved; tone outline recalculates.
+  const tiersEl = document.getElementById("rec-tiers");
+  tiersEl.addEventListener("dragstart", (e) => {
+    const row = e.target.closest(".tier-skill"); if (!row) return;
+    dragSkillId = row.dataset.tierRow;
+    row.classList.add("dragging");
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragSkillId); }
+  });
+  tiersEl.addEventListener("dragover", (e) => {
+    const zone = e.target.closest("[data-tier-drop]"); if (!zone || !dragSkillId) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    tiersEl.querySelectorAll("[data-tier-drop].drag-over").forEach((x) => { if (x !== zone) x.classList.remove("drag-over"); });
+    zone.classList.add("drag-over");
+  });
+  tiersEl.addEventListener("dragleave", (e) => {
+    const zone = e.target.closest("[data-tier-drop]");
+    if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove("drag-over");
+  });
+  tiersEl.addEventListener("drop", (e) => {
+    const zone = e.target.closest("[data-tier-drop]"); if (!zone) return;
+    e.preventDefault();
+    const sid = dragSkillId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+    const targetTier = zone.dataset.tierDrop;
+    const sourceTier = REC_TIERS.find((t) => st.tiers[t.id].includes(sid));
+    dragSkillId = null;
+    if (!sid || !sourceTier || sourceTier.id === targetTier) { drawTiers(); return; }
+    st.tiers[sourceTier.id] = st.tiers[sourceTier.id].filter((x) => x !== sid);
+    st.tiers[targetTier].push(sid);
+    saveRecState(); closeRecPopover(); drawTiers();
+  });
+  tiersEl.addEventListener("dragend", () => { dragSkillId = null; drawTiers(); });
   drawWeights(); drawDeck(); drawTiers();
 }
 

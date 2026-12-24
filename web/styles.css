@@ -502,9 +502,9 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .tier-skill.state-red { color: #b8372d; border-color: #efb2a9; background: #fff0ed; }
 .tier-skill.state-blue { color: #165eac; border-color: #a8c9ee; background: #ebf4ff; }
 .tier-skill.state-green { color: #126d47; border-color: #91d3b1; background: #e7f8ef; }
-.tier-skill.state-red .tier-skill-name:hover { background: #ffe3dd; }
-.tier-skill.state-blue .tier-skill-name:hover { background: #d9ebff; }
-.tier-skill.state-green .tier-skill-name:hover { background: #d1f1df; }
+.tier-skill.state-red .tier-skill-name:hover,
+.tier-skill.state-blue .tier-skill-name:hover,
+.tier-skill.state-green .tier-skill-name:hover { filter: brightness(.975); }
 .state-legend { display: flex; flex-wrap: wrap; gap: 5px 15px; margin-top: 8px; color: var(--muted); font-size: 11px; }
 .state-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
@@ -629,24 +629,24 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 }
 
 /* Skill rarity skins: white / gold / pink evolved / rainbow unique. */
-:is(.skill-ref-chip, .uma-skill-btn).rarity-skin-white {
+:is(.skill-ref-chip, .uma-skill-btn, .tier-skill-name).rarity-skin-white {
   background: linear-gradient(135deg, #fbfaff 0%, #e6e5f2 46%, #cecde0 100%);
   border-color: #a9acc5;
   color: #49334e;
 }
-:is(.skill-ref-chip, .uma-skill-btn).rarity-skin-gold {
+:is(.skill-ref-chip, .uma-skill-btn, .tier-skill-name).rarity-skin-gold {
   background: linear-gradient(135deg, #fff7ba 0%, #ffe27a 42%, #efbb4c 100%);
   border-color: #cd9a36;
   color: #573700;
 }
-:is(.skill-ref-chip, .uma-skill-btn).rarity-skin-evolved {
+:is(.skill-ref-chip, .uma-skill-btn, .tier-skill-name).rarity-skin-evolved {
   background: linear-gradient(135deg, #ffe3f3 0%, #ffb6df 42%, #ff8ac9 100%);
   border-color: #dd72b4;
   color: #5c2148;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
 }
-:is(.skill-ref-chip, .uma-skill-btn).rarity-skin-unique,
-:is(.skill-ref-chip, .uma-skill-btn).rarity-skin-inherited {
+:is(.skill-ref-chip, .uma-skill-btn, .tier-skill-name).rarity-skin-unique,
+:is(.skill-ref-chip, .uma-skill-btn, .tier-skill-name).rarity-skin-inherited {
   background: linear-gradient(115deg, #ffd9ed 0%, #ffeab5 23%, #d4f7ff 50%, #d9d0ff 74%, #ffd9ed 100%);
   border-color: #c99dd8;
   color: #4e3167;
@@ -692,3 +692,27 @@ details.curves summary { cursor: pointer; color: var(--brand); font-weight: 600;
 .support-info-table td { vertical-align: middle; min-height: 38px; padding-top: 8px; padding-bottom: 8px; }
 .support-skill-list { gap: 5px; }
 .support-info-table .uma-skill-btn { font-size: 12px; }
+
+/* Tier list rows: one skill per line, rarity paint inside, status tone via outline. */
+.tier-skills { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
+.tier-head .tier-skills { flex-direction: row; align-items: center; }
+.tier-skill { display: flex; width: 100%; min-width: 0; min-height: 38px; align-items: stretch; overflow: hidden; border: 1px solid #ded7c8; border-radius: 9px; outline: 2px solid transparent; outline-offset: -2px; background: #fff; color: #39352f; transition: outline-color .12s, box-shadow .12s, opacity .12s; }
+.tier-skill[draggable="true"] { cursor: grab; }
+.tier-skill.dragging { opacity: .42; cursor: grabbing; }
+.tier-skill.state-red { color: #39352f; border-color: #ded7c8; background: #fff; outline-color: #d75a4f; }
+.tier-skill.state-blue { color: #39352f; border-color: #ded7c8; background: #fff; outline-color: #2b86cf; }
+.tier-skill.state-green { color: #39352f; border-color: #ded7c8; background: #fff; outline-color: #1d9a64; }
+.tier-skill-x { flex: none; border: 0; border-right: 1px solid rgba(84,70,52,.2); background: #fbf9f3; color: #716657; opacity: .8; padding: 0 8px; font-size: 14px; line-height: 1; }
+.tier-skill-x:hover { opacity: 1; background: #ffeae4; color: #b33e31; }
+.tier-drag-handle { flex: none; display: grid; place-items: center; width: 19px; color: #948a79; font-size: 15px; line-height: 1; letter-spacing: -2px; user-select: none; cursor: grab; }
+.tier-skill-name { flex: 1; min-width: 0; justify-content: flex-start; border: 0; border-radius: 0; padding: 5px 8px 5px 6px; background-position: center; color: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.5; text-align: left; cursor: pointer; }
+.tier-skill-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tier-skill-name img { width: 25px; height: 25px; border-radius: 5px; }
+.tier-skill-name:active { filter: brightness(.96); }
+.tier-skill-detail { flex: none; border: 0; border-left: 1px solid rgba(84,70,52,.2); background: #fbf9f3; color: #1c7468; padding: 0 9px; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; }
+.tier-skill-detail:hover { background: #dff3ee; color: #0e5e53; }
+.tier-row.drag-over { background: #e4f4ee; box-shadow: inset 0 0 0 2px #2d9888; }
+.tier-row.drag-over .tier-label strong { color: #116c5e; }
+
+/* Keep picker confirm/reset bars above portrait tiles; opaque background prevents bleed-through. */
+.picker-footer { z-index: 30; bottom: 0; background: var(--surface); box-shadow: 0 -5px 12px rgba(55,46,33,.12); padding: 10px 8px 9px; }

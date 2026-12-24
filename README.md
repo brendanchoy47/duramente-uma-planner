@@ -35,6 +35,7 @@ parser.
 - [x] Skill selector supports multiple selections with toggle-off, moving between tiers, and an explicit Done button
 - [x] Original-style SSR/SR/R and seven training-type icons stored locally and used in place of compact text badges
 - [x] Tier skill selector reduced to 18 reference icon filters; support-card dialog rebuilt as a compact four-row table with icon/colour skill chips
+- [x] Tier list uses one draggable skill row per line, rarity backgrounds with red/blue/green outlines, and swapped name-toggle/detail actions
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
@@ -154,9 +155,9 @@ removed from the website; event data remains in the canonical repository.
 
 1. **Tier-list selector:** T0 必须学会 / T1 高优先级 / T2 不错. Add skills via the same image+name icon grid used by the skill browser. Tiers, planned deck, manual "satisfied" marks and settings persist in `localStorage`.
    The small `＋` button sits beside T0/T1/T2 on the left. PT costs are not displayed in the tier workspace.
-2. **Planned 6-card deck:** choose all six cards together in one art-first multi-select picker (filter/search, selection order badges, maximum-six guard, **重置选择** to clear the draft). Clicking a planned thumbnail opens card info.
-3. **Status colours & controls:** red = not covered by the planned deck; blue = covered by at least one planned card's event or training list; green = manually confirmed. Clicking the **skill name only opens acquisition info**; the small **✓ button immediately left of ×** toggles green.
-4. **How to obtain:** UMA sources appear first (featured/intrinsic then learnable); support cards follow in descending estimated probability. Card rows show inline rarity/type icons (e.g. `SR` + `耐`) before the card name. Cards, umas and “查看技能详情” are clickable. The “按可得性优先” and disclaimer captions were removed from the popover.
+2. **Planned 6-card deck:** choose all six cards together in one art-first multi-select picker (filter/search, selection order badges, maximum-six guard, **重置选择** to clear the draft). Clicking a planned thumbnail opens card info. Picker footers are sticky, opaque, elevated (`z-index:30`) with a shadow so tiles cannot cover the confirm/reset controls.
+3. **Status colours & controls:** **one row per skill**. Each row starts with **× on the left**, a drag handle, then the skill name button, then a separate **详情** button. Clicking a skill name toggles its manual green confirmation; **详情** opens acquisition info without changing state. The skill button background uses its rarity skin (white/gold/pink/rainbow); status is an outline only: **red** not covered, **blue** covered by planned cards, **green** manually satisfied. Rows are draggable between T0/T1/T2 blocks; dropping moves the skill, keeps its manual green mark, persists immediately and preserves its rarity paint.
+4. **How to obtain:** UMA sources appear first (featured/intrinsic then learnable); support cards follow in descending estimated probability. Card rows show local inline rarity/type icon artwork before the card name. Cards, umas and “查看技能详情” are clickable. The “按可得性优先” and disclaimer captions were removed from the popover.
 5. **Gear / advanced settings — binomial model:** event trigger chance defaults to **20%**, hints per run defaults to **2** (integer), both adjustable.
    - Each hint independently hits the target with probability `1 / pool_size`, where pool is the card's training-skill count.
    - Hint probability of at least one hit in `n` hints: `p_hint = 1 − (1 − 1/pool)^n`.
@@ -218,6 +219,7 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Schema 0.6 regression confirms: both card surfaces default SSR185 and order type then SSR/SR/R; prerequisite white and unlock gold classes; Uma own/inherited rainbow, six white + three gold learnable chips, no rank text, separate two-item pink evolution row; selector keeps modal open for 3 adds, toggles one off, persists, and 完成 closes it.
 - Card-icon regression confirms local image badges in support tiles, both filter rows, card dialog, skill-acquisition rows and popup rows; old text-badge spans are gone; SSR default/reset and sorting/binomial checks still pass.
 - Schema 0.7 regression confirms the selector has exactly 18 filters in screenshot order and the special road icon returns 大差距领跑; the support dialog has exactly four rows, icons/colored chips for all 11 skills on card 30002, gold chip styling on card 30001, clickable skill links, no visible JP names/IDs, and none of the removed sections or source note.
+- Tier-row regression confirms opaque elevated picker footers on both selectors; × leftmost, separate 详情 button, name click toggles green without opening info, detail opens popup without toggling; rarity backgrounds and status outlines are CSS-separated; synthetic drag events move a green skill T0 → T1 → T2, persist it, and preserve its green outline.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next sections (not implemented yet)
