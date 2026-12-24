@@ -1,5 +1,5 @@
 {
-  "fetched_at_utc": "2026-12-23T20:33:26+00:00",
+  "fetched_at_utc": "2026-12-24T10:20:44+00:00",
   "source": "https://wiki.biligame.com/umamusume/api.php (imageinfo)",
   "records": [
     {
@@ -119,6 +119,14 @@
       "missing": false,
       "original": "https://patchwiki.biligame.com/images/umamusume/e/e5/hdkqkpr55e0zafpboqpvl05nnv8xeua.png",
       "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/e/e5/hdkqkpr55e0zafpboqpvl05nnv8xeua.png/64px-Utx_ico_skill_10051.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "title": "文件:Utx ico skill 10052.png",
+      "missing": false,
+      "original": "https://patchwiki.biligame.com/images/umamusume/2/2d/efu4bdi7j32afqquq83xfd8vl7zxqwa.png",
+      "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/2/2d/efu4bdi7j32afqquq83xfd8vl7zxqwa.png/64px-Utx_ico_skill_10052.png",
       "width": 64,
       "height": 64
     },
@@ -359,14 +367,6 @@
       "missing": false,
       "original": "https://patchwiki.biligame.com/images/umamusume/c/c4/js4e7fgy9j11igwqd3vzlnw4xbiipfi.png",
       "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/c/c4/js4e7fgy9j11igwqd3vzlnw4xbiipfi.png/64px-Utx_ico_skill_20066.png",
-      "width": 64,
-      "height": 64
-    },
-    {
-      "title": "文件:Utx ico skill 20096.png",
-      "missing": false,
-      "original": "https://patchwiki.biligame.com/images/umamusume/a/ab/5hhjcf24nakyny4xcp3d6utz6mw15zp.png",
-      "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/a/ab/5hhjcf24nakyny4xcp3d6utz6mw15zp.png/64px-Utx_ico_skill_20096.png",
       "width": 64,
       "height": 64
     },
@@ -619,6 +619,14 @@
       "height": 64
     },
     {
+      "title": "文件:Utx ico skill 20096.png",
+      "missing": false,
+      "original": "https://patchwiki.biligame.com/images/umamusume/a/ab/5hhjcf24nakyny4xcp3d6utz6mw15zp.png",
+      "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/a/ab/5hhjcf24nakyny4xcp3d6utz6mw15zp.png/64px-Utx_ico_skill_20096.png",
+      "width": 64,
+      "height": 64
+    },
+    {
       "title": "文件:Utx ico skill 2010016.png",
       "missing": false,
       "original": "https://patchwiki.biligame.com/images/umamusume/e/e8/kuo2mu3t0cot1dlwja3lc697ledb7ls.png",
@@ -735,6 +743,14 @@
       "missing": false,
       "original": "https://patchwiki.biligame.com/images/umamusume/6/61/9ff1ln672ybt12xqdffw3tfpg3zbvst.png",
       "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/6/61/9ff1ln672ybt12xqdffw3tfpg3zbvst.png/64px-Utx_ico_skill_20231.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "title": "文件:Utx ico skill 2010011.png",
+      "missing": false,
+      "original": "https://patchwiki.biligame.com/images/umamusume/e/e8/40evr2d6mbkeicwcey8udotin3ikqz5.png",
+      "thumb": "https://patchwiki.biligame.com/images/umamusume/thumb/e/e8/40evr2d6mbkeicwcey8udotin3ikqz5.png/64px-Utx_ico_skill_2010011.png",
       "width": 64,
       "height": 64
     }

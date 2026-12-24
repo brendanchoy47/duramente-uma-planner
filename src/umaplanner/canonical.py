@@ -22,7 +22,7 @@ from .support_effects import (
     TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
 )
 
-SCHEMA_VERSION = "0.5.0"
+SCHEMA_VERSION = "0.6.0"
 DATA_DIR = ROOT / "data"
 
 
@@ -94,6 +94,20 @@ def _skill_properties(effects: list[dict[str, Any]]) -> dict[str, list[str]]:
     }
 
 
+def _rarity_class(rarity: int, category: int) -> str:
+    if rarity == 1 and category <= 4:
+        return "white"
+    if rarity == 2:
+        return "gold"
+    if rarity == 6:
+        return "evolved"
+    if rarity in (3, 4, 5) and category == 5:
+        return "unique"
+    if rarity == 1 and category == 5:
+        return "inherited"
+    return "special"
+
+
 def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     cn = load_data("skills_cn")
     raw_rows = table_rows(cn, "skill_data")
@@ -143,6 +157,7 @@ def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "description": descriptions[sid],
             "rarity": _int(r["rarity"]),
             "category": _int(r["skill_category"]),
+            "rarity_class": _rarity_class(_int(r["rarity"]), _int(r["skill_category"])),
             "group_id": str(r["group_id"]),
             "group_rate": _int(r["group_rate"]),
             "grade_value": _int(r["grade_value"]),
@@ -228,6 +243,7 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
     skill_sets = {str(r["id"]): r for r in table_rows(load_data("skill_sets"), "skill_set")}
     skill_by_id = {s["id"]: s for s in skills}
     wiki_skill_names: dict[str, str] = {}
+    wiki_skill_icons: dict[str, str] = {}
     for filename in ("smw_skill_pages_raw.json",):
         raw = json.loads((FRESH_DIR / filename).read_text(encoding="utf-8"))
         for item in raw["query"]["results"].values():
@@ -235,6 +251,28 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
             ids, cn = _pv(p.get("ID")), _pv(p.get("中文名"))
             if ids and cn and str(ids[0]) not in wiki_skill_names:
                 wiki_skill_names[str(ids[0])] = str(cn[0]).replace("<br>", " ").strip()
+            icons = _pv(p.get("图标icon"))
+            if ids and icons and str(ids[0]) not in wiki_skill_icons:
+                wiki_skill_icons[str(ids[0])] = str(icons[0])
+    raw_skill_by_id: dict[str, Mapping[str, Any]] = {}
+    for raw_key in ("skills_jp", "skills_jp2"):
+        for r in table_rows(load_data(raw_key), "skill_data"):
+            raw_skill_by_id.setdefault(str(r["id"]), r)
+    evolutions_by_card: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in table_rows(load_data("evolution_cn"), "skill_upgrade_description"):
+        sid = str(r["skill_id"])
+        target = skill_by_id.get(sid)
+        if target is None:
+            continue
+        evolutions_by_card[str(r["card_id"])].append({
+            "skill_id": sid,
+            "rank": _int(r["rank"]),
+            "name": target["name"],
+            "icon_id": target["icon_id"],
+            "rarity_class": "evolved",
+        })
+    for items in evolutions_by_card.values():
+        items.sort(key=lambda x: (x["rank"], x["skill_id"]))
 
     chara_names = _text_map(text, "text_data_6")
     costume_names = _text_map(text, "text_data_5")
@@ -247,10 +285,14 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
     avail_by_set: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in available_rows:
         sid = str(r["skill_id"])
+        raw = raw_skill_by_id.get(sid)
+        rc = _rarity_class(_int(raw["rarity"]), _int(raw["skill_category"])) if raw is not None else None
         avail_by_set[str(r["available_skill_set_id"])].append({
             "skill_id": sid,
             "name": skill_by_id[sid]["name"] if sid in skill_by_id else wiki_skill_names.get(sid),
             "in_sc_skill_table": sid in skill_by_id,
+            "rarity_class": rc,
+            "icon_id": skill_by_id[sid]["icon_id"] if sid in skill_by_id else wiki_skill_icons.get(sid, str(raw.get("icon_id", "")) if raw is not None and str(raw.get("icon_id", "0")) != "0" else ""),
             "need_rank": _int(r["need_rank"]),
         })
     for vals in avail_by_set.values():
@@ -307,6 +349,7 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
             "growth": {k: _int(c[f"talent_{k}"]) for k in ("speed", "stamina", "pow", "guts", "wiz")},
             "available_skill_set_id": available_id,
             "learnable_skills": avail_by_set.get(available_id, []),
+            "evolution_skills": evolutions_by_card.get(cid, []),
             "rarity_variants": variants,
         })
 
@@ -329,6 +372,8 @@ def build_trainees(skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], 
         "trainees_with_cn_costume_name": sum(1 for t in trainees if t["has_cn_costume_name"]),
         "trainees_without_cn_costume_name": sum(1 for t in trainees if not t["has_cn_costume_name"]),
         "rarity_variants": sum(len(t["rarity_variants"]) for t in trainees),
+        "trainees_with_evolution_skills": sum(1 for t in trainees if t["evolution_skills"]),
+        "evolution_skill_references": sum(len(t["evolution_skills"]) for t in trainees),
         "trainees_with_learnable_skills": sum(1 for t in trainees if t["learnable_skills"]),
         "learnable_refs_without_cn_name": sum(1 for t in trainees for x in t["learnable_skills"] if x["name"] is None),
         "learnable_refs_not_in_sc_table": sum(1 for t in trainees for x in t["learnable_skills"] if not x["in_sc_skill_table"]),

@@ -27,7 +27,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.5.0")
+        self.assertEqual(self.manifest["schema_version"], "0.6.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -226,8 +226,29 @@ class CanonicalDatabaseTests(unittest.TestCase):
         fallback = {x["skill_id"]: x for x in sp["learnable_skills"]}
         self.assertEqual(fallback["204262"]["name"], "星辉")
         self.assertFalse(fallback["204262"]["in_sc_skill_table"])
+        self.assertEqual(fallback["204262"]["rarity_class"], "white")
+        self.assertEqual(fallback["204262"]["icon_id"], "2010011")
         self.assertEqual(fallback["204111"]["name"], "行云流水")
+        self.assertEqual(fallback["204111"]["rarity_class"], "gold")
         self.assertTrue(fallback["200512"]["in_sc_skill_table"])
+        self.assertEqual(fallback["200512"]["rarity_class"], "white")
+        self.assertEqual(sp["evolution_skills"], [
+            {"skill_id": "100101111", "rank": 3, "name": "饥肠辘辘大将", "icon_id": "20026", "rarity_class": "evolved"},
+            {"skill_id": "100101211", "rank": 5, "name": "实现梦想的最后冲刺", "icon_id": "20016", "rarity_class": "evolved"},
+        ])
+        # Classes used by rarity skins: white, gold, pink evolved, rainbow unique/inherited.
+        self.assertEqual(self.by_skill["200581"]["rarity_class"], "gold")
+        self.assertEqual(self.by_skill["100011"]["rarity_class"], "unique")
+        self.assertEqual(self.by_skill["900011"]["rarity_class"], "inherited")
+        self.assertEqual(self.by_skill["100101111"]["rarity_class"], "evolved")
+        counts = self.manifest["counts"]["trainees"]
+        self.assertEqual(counts["trainees_with_evolution_skills"], 159)
+        self.assertEqual(counts["evolution_skill_references"], 338)
+        all_icon_ids = {x["icon_id"] for t in self.trainees for x in t["learnable_skills"] + t["evolution_skills"] if x.get("icon_id")}
+        self.assertTrue(all_icon_ids)
+        # Raw definitions with icon_id 0/Unknown fall back to the human-readable wiki icon property.
+        by_ref = {x["skill_id"]: x for t in self.trainees for x in t["learnable_skills"]}
+        self.assertEqual(by_ref["204892"]["icon_id"], "20011")
         unnamed = [x for x in self.trainees if not x["has_cn_costume_name"]]
         self.assertEqual(len(unnamed), 117)
         self.assertTrue(all(x["costume_name"] is None for x in unnamed))

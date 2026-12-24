@@ -30,7 +30,12 @@ def main():
         with opener.open(urllib.request.Request(url, headers=h), timeout=timeout) as r:
             return r.status, r.read()
     skills = json.loads((ROOT / "data" / "skills.json").read_text(encoding="utf-8"))
-    icon_ids = sorted({s["icon_id"] for s in skills if s["icon_id"]})
+    trainees = json.loads((ROOT / "data" / "trainees.json").read_text(encoding="utf-8"))
+    icon_ids_set = {s["icon_id"] for s in skills if s["icon_id"]}
+    for t in trainees:
+        icon_ids_set.update(x["icon_id"] for x in t["learnable_skills"] if x.get("icon_id"))
+        icon_ids_set.update(x["icon_id"] for x in t.get("evolution_skills", []) if x.get("icon_id"))
+    icon_ids = sorted(icon_ids_set)
     titles = [f"File:Utx ico skill {i}.png" for i in icon_ids]
     records = None
     if (RAW / "skill_icon_files.json").exists() and all((WEB / "skills" / f"{i}.png").exists() for i in icon_ids):
@@ -50,8 +55,7 @@ def main():
             records.append({"title": p["title"], "missing": False, "original": ii.get("url"), "thumb": ii.get("thumburl"), "width": ii.get("thumbwidth", ii.get("width")), "height": ii.get("thumbheight", ii.get("height"))})
         print("imageinfo batch", n // 50, "requested", len(batch), "returned", len(j.get("query", {}).get("pages", [])))
         if n + 50 < len(titles): time.sleep(8)
-    if not (RAW / "skill_icon_files.json").exists():
-        (RAW / "skill_icon_files.json").write_text(json.dumps({"fetched_at_utc": utc_now(), "source": BASE + "api.php (imageinfo)", "records": records}, ensure_ascii=False, indent=2), encoding="utf-8")
+    (RAW / "skill_icon_files.json").write_text(json.dumps({"fetched_at_utc": utc_now(), "source": BASE + "api.php (imageinfo)", "records": records}, ensure_ascii=False, indent=2), encoding="utf-8")
     missing = [r["title"] for r in records if r.get("missing")]
     print("skill icon files found", len([r for r in records if not r.get("missing")]), "/", len(icon_ids), "missing", missing)
 

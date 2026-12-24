@@ -75,6 +75,11 @@
       "bytes": 5569,
       "sha256": "b575fc26e13988067f77b72ec208510ee1b8eb54433a82e0f00b00c5deef942b"
     },
+    "10052": {
+      "file": "skills/10052.png",
+      "bytes": 5501,
+      "sha256": "5680001e3d7ef9d8287cc74131ab0d3f5c548cddba1866d117320159eaf746b8"
+    },
     "10054": {
       "file": "skills/10054.png",
       "bytes": 5076,
@@ -224,11 +229,6 @@
       "file": "skills/20066.png",
       "bytes": 5266,
       "sha256": "88b14fff9455d2679c572be6862b407d80763c57eb9b36b6fe6c15871ba6025d"
-    },
-    "20096": {
-      "file": "skills/20096.png",
-      "bytes": 5962,
-      "sha256": "ace08d627c9ea6237e5784518ac827c048a023eda1c5554cfe1813c9d96c8c30"
     },
     "1010021": {
       "file": "skills/1010021.png",
@@ -385,6 +385,11 @@
       "bytes": 6880,
       "sha256": "cc65f355c2c0abef09e18114de48cfcdad99d3765d399cf1df2c6da3fb437674"
     },
+    "20096": {
+      "file": "skills/20096.png",
+      "bytes": 5962,
+      "sha256": "ace08d627c9ea6237e5784518ac827c048a023eda1c5554cfe1813c9d96c8c30"
+    },
     "2010016": {
       "file": "skills/2010016.png",
       "bytes": 7161,
@@ -459,6 +464,11 @@
       "file": "skills/20231.png",
       "bytes": 7583,
       "sha256": "11c4f62cccaf9654a09d660e49c17b041685ed6f45aa2b1230ab1211ee19d353"
+    },
+    "2010011": {
+      "file": "skills/2010011.png",
+      "bytes": 7216,
+      "sha256": "4f76cf817fb48253178c85d019bec713a0583bd4ef564be0a0e6dc0e91c7943a"
     }
   },
   "support": {
@@ -2273,5 +2283,5 @@
       "sha256": "ca5fef2fffdda30763f2ef63a133edbc6a2430aad1feccd356b2b346ec95691d"
     }
   },
-  "generated_at_utc": "2026-12-23T20:36:33+00:00"
+  "generated_at_utc": "2026-12-24T10:20:50+00:00"
 }

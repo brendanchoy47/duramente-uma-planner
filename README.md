@@ -20,7 +20,7 @@ parser.
 - [x] Support-card → event skills / training skills mapping from SMW card properties
 - [x] Initial transparent support-card recommender based on desired skills
 - [x] Explicit bidirectional skill ↔ support-card and skill ↔ trainee relation tables
-- [x] Local shared skill icons (92 files, reused across 1,289 skills) and all 362 card portraits
+- [x] Local shared skill icons (94 PNG files: 92 canonical skill icon IDs + 2 trainee-only icons) and all 362 card portraits
 - [x] Compact image-first skill and support-card search pages with pill filters and icon filters
 - [x] Art-first uma browser using 159 local head-shot thumbnails (161 localized records; 2 fall back to initials)
 - [x] Traditional ↔ Simplified query normalization for every active search box (OpenCC character map)
@@ -30,6 +30,9 @@ parser.
 - [x] Compact screenshot-style skill table from human-readable BWIKI skill properties (no evaluation/technical rows)
 - [x] Card picker defaults to SSR, category-sorted, with filter reset and selection reset; Uma detail reduced to highlighted learnable/unique skills
 - [x] 養馬規劃 is the first nav item and default homepage
+- [x] Card page and card selector sort by type → rarity; skill chips use white/gold/pink/rainbow rarity skins
+- [x] Uma detail includes a separate pink 进化技能 row with icons; all learnable/evolution icons are local
+- [x] Skill selector supports multiple selections with toggle-off, moving between tiers, and an explicit Done button
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
@@ -75,7 +78,7 @@ generated data was rejected. `build` uses only the fresh snapshot.
 | Trainees | 278 raw records → 161 costumes with CN names shown by default; learnable skills, growth, rarity stats | 117 raw records have no CN costume name; some skill labels absent from SC table |
 | Events | 16,916 distinct raw story IDs, owners + CN names where available; 1,527 SMW facts with option-effect fragments | SMW facts are a subset and five records lack an ID; not a full event guide |
 | Scenario skills | — | missing |
-| Skill icons | `icon_id` present for every skill; **92 distinct IDs → 92 local PNGs**, each 64×64; 1,289 skills reference them | 92 is the raw ID count; some are rare/special art variants rather than 92 common symbols |
+| Skill icons | `icon_id` present for every skill; **92 distinct canonical IDs → local 64×64 PNGs**; 1,289 skills reference them. Two additional IDs used only by trainee fallback learnables bring the local asset set to 94 | 92 is the canonical raw ID count; some are rare/special art variants rather than 92 common symbols |
 | Relations | `relations.json` materialises skill→cards with `event`/`training` source flags and skill→trainees with learnable/featured roles | Some trainee skill references use IDs absent from the SC-localised skill table; relationships are still preserved by ID |
 
 ## Support-card skills
@@ -119,7 +122,7 @@ The compact skill search uses filters that map to verified raw codes:
 | 继承固有 Inherited unique | rarity 1, category 5, with a pointer to its original unique skill | 159 |
 | 特殊加成 Special | rarity 1, category 101 (six Carnival bonus variants) | 6 |
 
-All 92 distinct `icon_id` values were resolved through BWIKI `imageinfo` to local
+All 92 distinct canonical `icon_id` values were resolved through BWIKI `imageinfo` to local
 64×64 PNG files. The support-card portraits are 200×267 PNG thumbnails from the
 CDN URLs in the saved public SC support-list HTML. Asset hashes are recorded in
 `web/assets/manifest.json`; the reproducible downloader is `tools/fetch_assets.py`.
@@ -173,7 +176,7 @@ is never rewritten; only the query/haystack comparison is folded. Examples that
 work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別周 → 特别周`,
 `不遺餘力 → 不遗余力`.
 
-## Compact detail dialogs (schema 0.5.0)
+## Compact detail dialogs (schema 0.5.0, refined in 0.6.0)
 
 - **Skill table:** `data/skills.json` now carries `display` facts joined from two public BWIKI SMW skill queries (`smw_skill_pages_raw.json`, `smw_skill_pages_details_raw.json`): rarity label, condition limit, icon colour, human-readable trigger/effect/duration/cooldown, total PT, and prerequisite/unlock skill names. Japanese prerequisite names are mapped back to canonical skill IDs; four Carnival-only rows missing from the wiki query fall back to em dashes.
 - The skill dialog is a 14-row table matching the reference: 稀有度, 条件限制, 图标颜色, 技能描述, 触发代码, 触发条件, 技能类型, 技能数值, 持续时间, 冷却时间, 技能消耗PT, 共需技能PT, 前置技能, 可解锁技能. **评价分 and PT评价比 are excluded.** Technical codes, EXP/icon IDs, group IDs, raw rarity/category and evaluation rows are removed from the dialog. Prerequisite/unlock chips are clickable. Acquisition sources remain below the table.
@@ -183,12 +186,21 @@ work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別�
 - **Uma detail:** only 可学习技能 remains. 固有 and 继承固有 are highlighted blocks with clickable skill links; other learnable skills follow. Learnable IDs outside the SC skill table get their wiki Chinese name (e.g. 星辉, 行云流水) without dead links. Costume, CV, birthday, height, rarity, taglines, biographies, growth rates and rarity-stat tables were removed from this dialog.
 - Support-card dialog also drops raw command/card-kind/unique-effect IDs; its planner-relevant effects and clickable skills remain.
 
+## Sorting, rarity skins and evolution rows (schema 0.6.0)
+
+- **Card sorting:** both the support-card search page and the card selector sort by type **速度 → 耐力 → 力量 → 毅力 → 智力 → 友人 → 团队**, then rarity **SSR → SR → R**, then ID. Both default to the **SSR** filter (185 cards); reset/clear restores SSR. The support page's 清除筛选 and picker's 重置筛选 now reset to SSR rather than 全部.
+- **Rarity skins:** prerequisite/unlock chips in the skill table and skill buttons in Uma details use the same background classes: `rarity-skin-white` (silver-lavender), `rarity-skin-gold`, `rarity-skin-evolved` (pink), `rarity-skin-unique` / `rarity-skin-inherited` (rainbow pastel). Skill detail reference data currently contains only white/gold prerequisite/unlock targets; pink/rainbow are exercised by Uma's evolved/unique skills.
+- **Uma details:** every skill in 技能点可学习 is an icon+name button with its rarity background; the visible rank text is removed. Fixed/unique and inherited skins remain clickable. `trainees.json` now has `evolution_skills` joined from `skill_upgrade_description` (159 localized trainees, 338 references at Lv3/Lv5); they render in a separate pink 进化技能 row, not mixed into 技能点可学习.
+- **Icons:** added the missing icon IDs `2010011` and `10052`; all 94 local skill icon PNGs now cover canonical skills plus trainee learnable/evolution references. Raw `icon_id=0` is resolved via the wiki-readable icon property.
+- **Multi-select skill picker:** clicking a skill adds it and keeps the picker open so several skills can be chosen. Clicking an already-selected skill removes it; selecting a skill owned by another tier moves it. The footer shows the target-tier count and a 完成 button. Changes persist immediately and update the underlying tiers behind the dialog.
+
 ## Browser verification
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds (schema **0.5.0**); all **31 Python tests pass**, including skill-property/display-fact assertions, PNG integrity and T2S mapping.
+- Fresh rebuild succeeds (schema **0.6.0**); all **31 Python tests pass**, including skill-property/display-fact assertions, rarity classes/evolution mappings, all 94 icon assets, PNG integrity and T2S mapping.
 - Latest jsdom regression confirms: 養馬規劃 is first and default; 清除筛选 is left-below property buttons and resets; skill dialog has exactly the 14 requested rows with expected 居中直线◎ values and no evaluation/technical rows; card picker defaults SSR185 and is category sorted; filter reset returns SSR; selection reset works; Uma detail keeps/highlights only requested skill information.
+- Schema 0.6 regression confirms: both card surfaces default SSR185 and order type then SSR/SR/R; prerequisite white and unlock gold classes; Uma own/inherited rainbow, six white + three gold learnable chips, no rank text, separate two-item pink evolution row; selector keeps modal open for 3 adds, toggles one off, persists, and 完成 closes it.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 
 ## Planned next sections (not implemented yet)
