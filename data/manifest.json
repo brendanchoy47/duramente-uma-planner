@@ -1,7 +1,7 @@
 {
-  "schema_version": "0.3.0",
-  "generator_version": "0.3.0",
-  "generated_at_utc": "2026-12-23T20:36:38+00:00",
+  "schema_version": "0.4.0",
+  "generator_version": "0.4.0",
+  "generated_at_utc": "2026-12-24T00:52:11+00:00",
   "locale": "zh-Hans-CN",
   "primary_server": "SC",
   "snapshot_directory": "raw/bwiki/2026-12-23",

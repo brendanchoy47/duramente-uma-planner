@@ -16,7 +16,7 @@ parser.
 - [x] Source inventory and coverage audit → `reports/DATA_AUDIT.md`
 - [x] Fresh polite BWIKI snapshot (modules + SMW event facts + Japanese skill pages)
 - [x] Canonical Simplified Chinese dataset build (`python -m umaplanner build`)
-- [x] Dependency-free local data browser (`web/`) with skills, support cards, trainees and events
+- [x] Dependency-free local data browser (`web/`) with skill/card search and Uma portraits; recommender is the default homepage
 - [x] Support-card → event skills / training skills mapping from SMW card properties
 - [x] Initial transparent support-card recommender based on desired skills
 - [x] Explicit bidirectional skill ↔ support-card and skill ↔ trainee relation tables
@@ -25,8 +25,10 @@ parser.
 - [x] Art-first uma browser using 159 local head-shot thumbnails (161 localized records; 2 fall back to initials)
 - [x] Traditional ↔ Simplified query normalization for every active search box (OpenCC character map)
 - [x] Clickable skill acquisition info in skill/card/trainee dialogs and a tier-list + planned-deck recommender
+- [x] Structured skill properties (style / distance / ground / race phase) derived from raw activation codes
+- [x] Redundant icon variants collapsed to 39 icon families in filter buttons (tile art still uses exact icon)
 - [ ] Complete PT cost coverage and scenario skills
-- [ ] Further recommender quality (training value, scenarios, clearer probability semantics)
+- [ ] Next: section 3 weighted card suggestions (T0/T1/T2 weights) and section 4 total PT cost with manual discounts
 
 ## Layout
 
@@ -119,24 +121,44 @@ All 92 distinct `icon_id` values were resolved through BWIKI `imageinfo` to loca
 CDN URLs in the saved public SC support-list HTML. Asset hashes are recorded in
 `web/assets/manifest.json`; the reproducible downloader is `tools/fetch_assets.py`.
 
-The skill search is a compact pill grid: search box, class buttons, shared icon
-buttons, then icon+name tiles. The support-card search is an art-first portrait
-grid with rarity and coloured type buttons; clicking art opens the detailed
-training-effect and skill-source dialog.
+Raw icon IDs include colour/frame variants of the same base symbol. Filter buttons
+now show **39 de-duplicated icon families**: for five-digit IDs the first four
+digits are the family (e.g. `20011..20016 → 2001`, representative `20011`); the
+seven seven-digit IDs are distinct event/evolved art. Every skill tile still uses
+its exact icon file.
+
+The skill page is a compact pill grid: search box, class buttons, 39 icon-family
+buttons, then property rows derived from raw activation codes:
+
+- running style: 领跑 54, 跟前 98, 居中 93, 后追 62;
+- distance: 短距离 57, 英里 80, 中距离 149, 长距离 114;
+- ground: 草地 6, 泥地 57;
+- race phase: 前期 40, 中期 250, 后期 171, 冲刺 65, 最终弯道 135, 最终直线 84.
+
+Only explicit raw conditions are tagged (a generic skill is not placed into every
+bucket); filters combine with AND across dimensions. Page descriptions on the
+skill/card/Uma pages were removed. The old overview and event-index routes were
+removed from the website; event data remains in the canonical repository.
 
 ## Recommender v2 · tier list + planned deck
 
-`#/recommend` is now a compact practical workspace with saved local state:
+`#/recommend` is the default homepage and a compact practical workspace with saved local state:
 
 1. **Tier-list selector:** T0 必须学会 / T1 高优先级 / T2 不错. Add skills via the same image+name icon grid used by the skill browser. Tiers, planned deck, manual "satisfied" marks and settings persist in `localStorage`.
-2. **Planned 6-card deck:** choose all six cards together in one art-first multi-select picker (filter/search, selection order badges, maximum-six guard). Clicking a planned thumbnail opens card info.
-3. **Status colours:** red = not currently covered by the planned deck; blue = covered by at least one planned card's event or training skill list; green = user clicked the skill to mark it satisfied. Clicking again toggles the manual mark off, returning to automatic red/blue.
-4. **How to obtain:** clicking a skill opens a near-cursor popover and toggles its green mark. UMA sources appear first (featured/intrinsic then learnable); support cards follow, sorted by a heuristic accessibility index. Cards and umas in the popover are clickable buttons opening their info dialogs, and “查看技能详情” opens the full skill modal.
-5. **Gear / advanced settings:** event trigger chance defaults to **20%**, expected hints per run defaults to **2**, both adjustable. For a card listing the target:
-   - training-hint index = `hints_per_run / number_of_training_skills_on_that_card`;
-   - event index = `event_chance` if listed as an event skill;
-   - both sources add together. Example: `启发 2/9 + 事件 20% = 0.422`.
-   - UMA sources always rank first. This is a transparent ranking heuristic, not a measured drop probability or guarantee.
+   The small `＋` button sits beside T0/T1/T2 on the left. PT costs are not displayed in the tier workspace.
+2. **Planned 6-card deck:** choose all six cards together in one art-first multi-select picker (filter/search, selection order badges, maximum-six guard, **重置选择** to clear the draft). Clicking a planned thumbnail opens card info.
+3. **Status colours & controls:** red = not covered by the planned deck; blue = covered by at least one planned card's event or training list; green = manually confirmed. Clicking the **skill name only opens acquisition info**; the small **✓ button immediately left of ×** toggles green.
+4. **How to obtain:** UMA sources appear first (featured/intrinsic then learnable); support cards follow in descending estimated probability. Card rows show inline rarity/type icons (e.g. `SR` + `耐`) before the card name. Cards, umas and “查看技能详情” are clickable. The “按可得性优先” and disclaimer captions were removed from the popover.
+5. **Gear / advanced settings — binomial model:** event trigger chance defaults to **20%**, hints per run defaults to **2** (integer), both adjustable.
+   - Each hint independently hits the target with probability `1 / pool_size`, where pool is the card's training-skill count.
+   - Hint probability of at least one hit in `n` hints: `p_hint = 1 − (1 − 1/pool)^n`.
+   - Event probability: `p_event = event_chance` when listed as an event skill.
+   - If both sources are listed: `p_total = 1 − (1 − p_hint)(1 − p_event)`.
+   - UMA sources rank first. This is a binomial estimate under equal-probability/independent assumptions, not a measured game drop rate.
+
+   Example raised in review: SR 耐力 `[心跳加速的放松运动]目白莱恩` has training pool 3 and lists `中距离直线○`. With 2 hints, the old additive heuristic showed `2/3 = 0.67` (expected count, not probability). The corrected estimate is `1 − (2/3)^2 = 5/9 = 55.6%`, displayed as **0.56**.
+
+   Another example: `[43、8、1]中山庆典` on `不遗余力` lists it as both event and training skill, pool 9. Defaults: `p_hint=1−(8/9)^2=21.0%`, `p_event=20%`, `p_total=36.8% → 0.37`. With 4 hints and event 50%: `p_hint=37.6%`, `p_total=68.8% → 0.69`.
 
 The same acquisition list, with clickable cards/umas, is embedded in the general skill info dialog. Support-card event/training skill tags and trainee learnable skills are clickable too.
 
@@ -152,16 +174,13 @@ work: `順時針◎ → 顺时针◎`, `無聲鈴鹿 → 无声铃鹿`, `特別�
 
 - HTTP assets served locally; all JSON loads return 200.
 - `web/app.js` passes `node --check`.
-- Fresh rebuild succeeds; all **29 Python tests pass** (including PNG asset integrity and T2S mapping checks).
-- A jsdom interaction smoke test rendered every route, verified all 1,289 skill
-  tiles use shared local icons, exercised all six skill-class filters and the
-  92-icon filter, checked all 362 portrait tiles and rarity/type filters, opened
-  detail dialogs, switched a card to Lv50 at max break, confirmed event option
-  text, and exercised the recommender: three targets returned 24 candidate
-  cards with the expected top pick and source labels. The v2 smoke test checks
-  traditional queries, uma portrait tiles, tier selectors, deck multi-select,
-  red/blue/green transitions, acquisition ordering, score recalculation after
-  settings change (`0.42 → 0.94` for 30043 on 不遗余力), clickable cross-links and persistence.
+- Fresh rebuild succeeds (schema **0.4.0**); all **30 Python tests pass**, including skill-property assertions, PNG integrity and T2S mapping.
+- jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
+
+## Planned next sections (not implemented yet)
+
+- **Section 3 — ranked suggested cards:** weighted skill coverage using tier weights (proposed starting values T0=1, T1=0.5, T2=0.25, configurable in advanced settings), optionally overlapping with the candidate card list. The persisted `settings` object and tier arrays are ready for new weight fields.
+- **Section 4 — PT budget:** sum base PT for selected/learned skills with a manual discount amount. Canonical `skills.json` has `pt` as integer or `null`; 559 SC skills are unresolved and must stay explicitly unknown rather than counted as zero.
 
 ## Data rules
 

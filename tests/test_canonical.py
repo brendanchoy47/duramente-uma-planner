@@ -27,7 +27,7 @@ class CanonicalDatabaseTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         c = self.manifest["counts"]
-        self.assertEqual(self.manifest["schema_version"], "0.3.0")
+        self.assertEqual(self.manifest["schema_version"], "0.4.0")
         self.assertEqual(c["skills"], {"rows": 1289, "named": 1289, "with_pt_cost": 730, "without_pt_cost": 559})
         self.assertEqual(c["support_cards"]["cards"], 362)
         self.assertEqual(c["support_cards"]["rarity_counts"], {"R": 104, "SR": 73, "SSR": 185})
@@ -67,6 +67,38 @@ class CanonicalDatabaseTests(unittest.TestCase):
         evolved = self.by_skill["900011"]
         self.assertEqual(evolved["unique_skill_id"], "100011")
         self.assertEqual(evolved["category"], 5)
+
+    def test_skill_properties_are_derived_from_activation_codes(self):
+        def props(sid):
+            return self.by_skill[sid]["properties"]
+        self.assertEqual(props("200581")["running_styles"], ["跟前"])
+        self.assertEqual(props("200581")["phases"], ["最终弯道"])
+        self.assertEqual(props("200962")["distances"], ["短距离"])
+        self.assertEqual(props("201032")["distances"], ["英里"])
+        self.assertEqual(props("201102")["distances"], ["中距离"])
+        self.assertEqual(props("201172")["distances"], ["长距离"])
+        self.assertEqual(props("201242")["running_styles"], ["领跑"])
+        self.assertEqual(props("201312")["running_styles"], ["跟前"])
+        self.assertEqual(props("201382")["running_styles"], ["居中"])
+        self.assertEqual(props("201452")["running_styles"], ["后追"])
+        self.assertEqual(props("107701111")["grounds"], ["草地"])
+        self.assertEqual(props("200022"), {"running_styles": [], "distances": [], "grounds": [], "phases": []})
+        # Counts of explicitly tagged skills at schema 0.4.0.
+        counts = {}
+        for field in ("running_styles", "distances", "grounds", "phases"):
+            for value in {v for s in self.skills for v in s["properties"][field]}:
+                counts[value] = sum(1 for s in self.skills if value in s["properties"][field])
+        self.assertEqual(counts["领跑"], 54)
+        self.assertEqual(counts["跟前"], 98)
+        self.assertEqual(counts["居中"], 93)
+        self.assertEqual(counts["后追"], 62)
+        self.assertEqual(counts["短距离"], 57)
+        self.assertEqual(counts["英里"], 80)
+        self.assertEqual(counts["中距离"], 149)
+        self.assertEqual(counts["长距离"], 114)
+        self.assertEqual(counts["草地"], 6)
+        self.assertEqual(counts["泥地"], 57)
+        self.assertEqual(counts["最终直线"], 84)
 
     def test_support_card_30002_effects(self):
         card = self.by_support["30002"]

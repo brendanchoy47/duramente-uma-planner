@@ -22,7 +22,7 @@ from .support_effects import (
     TRAINING_TYPE_LABELS, card_level_for_break, card_training_effects,
 )
 
-SCHEMA_VERSION = "0.3.0"
+SCHEMA_VERSION = "0.4.0"
 DATA_DIR = ROOT / "data"
 
 
@@ -49,6 +49,49 @@ def _sorted_ids(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 
 def _text_map(tables: dict[str, LuaTable], name: str) -> dict[str, str]:
     return {str(r["index"]): str(r["text"]) for r in table_rows(tables, name)}
+
+
+def _skill_properties(effects: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Derive verified filter properties from raw activation-condition codes.
+
+    Only direction/equality conditions explicitly present in the skill data are
+    tagged; a generic skill with no style/distance restriction is not assigned
+    to every bucket.
+    """
+    text = " & ".join(((e.get("precondition") or "") + " & " + (e.get("condition") or "")) for e in effects)
+
+    def equal_values(key: str) -> set[int]:
+        return {int(v) for v in re.findall(r"(?<![A-Za-z0-9_])" + re.escape(key) + r"\s*==\s*(-?\d+)", text)}
+
+    style_map = {1: "领跑", 2: "跟前", 3: "居中", 4: "后追"}
+    distance_map = {1: "短距离", 2: "英里", 3: "中距离", 4: "长距离"}
+    ground_map = {1: "草地", 2: "泥地"}
+    styles = equal_values("running_style")
+    distances = equal_values("distance_type")
+    grounds = equal_values("ground_type")
+    phases: list[str] = []
+    phase_exact = equal_values("phase")
+    phase_random = equal_values("phase_random")
+    if 0 in phase_exact or 0 in phase_random:
+        phases.append("前期")
+    if 1 in phase_exact or 1 in phase_random:
+        phases.append("中期")
+    if 2 in phase_exact or 2 in phase_random or re.search(r"(?<![A-Za-z0-9_])phase\s*>=\s*2(?:\D|$)", text):
+        phases.append("后期")
+    lastspurt = equal_values("is_lastspurt")
+    lastspurt_token = any(int(v) != 0 for v in re.findall(r"(?<![A-Za-z0-9_])lastspurt\s*==\s*(-?\d+)", text))
+    if 1 in lastspurt or 3 in phase_exact or 3 in phase_random or lastspurt_token:
+        phases.append("冲刺")
+    if any(re.search(r"(?<![A-Za-z0-9_])" + key + r"\s*==\s*1(?:\D|$)", text) for key in ("is_finalcorner", "is_finalcorner_random", "is_finalcorner_laterhalf")):
+        phases.append("最终弯道")
+    if any(re.search(r"(?<![A-Za-z0-9_])" + key + r"\s*==\s*1(?:\D|$)", text) for key in ("is_last_straight", "is_last_straight_onetime")):
+        phases.append("最终直线")
+    return {
+        "running_styles": [style_map[v] for v in sorted(styles) if v in style_map],
+        "distances": [distance_map[v] for v in sorted(distances) if v in distance_map],
+        "grounds": [ground_map[v] for v in sorted(grounds) if v in ground_map],
+        "phases": phases,
+    }
 
 
 def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -110,6 +153,7 @@ def build_skills() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "pt_status_type": None if cost is None else _int(cost["status_type"]),
             "pt_solvable_type": None if cost is None else _int(cost["solvable_type"]),
             "effects": effects,
+            "properties": _skill_properties(effects),
         })
     summary = {
         "rows": len(skills),
