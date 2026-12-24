@@ -40,6 +40,7 @@ parser.
 - [x] UMA sources resolve portrait-less records through same-character artwork; planner tools/status grouped in dedicated toolbar and redundant headers removed
 - [x] Section 3 種馬配卡 with six saved slots, editable tier weights and ranked overall card suggestions
 - [x] Stronger 3px skill-info table outline; rarity-coloured backgrounds on every skill-selector tile (preserved while assigned)
+- [x] Section-3 weighted suggestions double gold-skill contributions when supplied by a card event; score shown as an unbounded relative index
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 4 total PT cost with manual discounts
 
@@ -185,24 +186,27 @@ The recommender has a third saved section **種馬配卡**:
 For card `c` and desired-skill list `S`, with tier weight `w_tier`:
 
 ```
-raw(c) = Σ [w_tier(skill) × p(card, skill)]
+m(card, skill) = 2 if skill is gold AND this card lists it as an EVENT skill, otherwise 1
+raw(c) = Σ [w_tier(skill) × m(card, skill) × p(card, skill)]
 score(c) = raw(c) ÷ Σ w_tier(skill)
 ```
 
-`p(card, skill)` is the same per-run estimate used by “how to obtain” (binomial training-hint probability combined with event probability). The normalized score is a **weighted average marginal accessibility from 0 to 1**, displayed as a percentage. It is not the joint probability of obtaining every listed skill in one run.
+`p(card, skill)` is the same per-run estimate used by “how to obtain” (binomial training-hint probability combined with event probability). The gold-event multiplier models the **double spark opportunity of a gold skill compared with a white skill**; it affects only section-3 ranking, not the accessibility probability shown in the source popup. Dividing by the base tier-weight sum keeps the score comparable, but with doubled terms it is a **relative weighted index that may exceed 1**, no longer a probability. It is not the joint probability of obtaining every listed skill in one run.
+
+Example: with event chance 20% and T0 weight 1, event-only gold skill `全神贯注` has accessibility `0.20`, multiplier `2`, and weighted contribution `0.400`. A mixed double-T0 set `{全神贯注, 逆时针○}` divides by base weights `1+1=2`: the gold event cards `[梦想真的可以实现！]胜利奖券`, `[献上全国第一的演出]特别周`, `[今后也将延续！]不断缔造传奇的人们` score `0.200`, outranking the best white-accessibility card `[另一角度看骤雨]无声铃鹿` at `0.19375` despite its higher raw 38.75% accessibility.
 
 - Defaults in advanced settings: **T0 = 1, T1 = 0.5, T2 = 0.25** (each 0–10, step .05; at least one must be positive). Setting a tier weight to 0 excludes that tier’s skills from both numerator and denominator. Saving updates toolbar summary, suggestions and breakdown immediately; values persist.
 - Tie-break order: more distinct desired skills covered → rarer card SSR > SR > R → 速度 › 耐力 › 力量 › 毅力 › 智力 › 友人 › 团队 → card ID.
-- Each row shows rank, portrait, rarity/type icons, card name, per-tier hit counts, score percentage and a bar. Hover text gives the full contribution breakdown, e.g. `T0 逆时针○: 38.7% × 权重1`.
+- Each row shows rank, portrait, rarity/type icons, card name, per-tier hit counts, the weighted score (3 decimals, not a percentage) and a bar scaled relative to the top score. Hover text gives the full contribution breakdown, e.g. `T0 逆时针○: 38.7% × 权重1 = 0.388`; a boosted term reads `T0 全神贯注: 20.0% × 权重1 × 金事件2倍 = 0.400`. Rows with a boosted term also show `金事件×2` beside the hit counts.
 - **Algorithm choice:** exact exhaustive weighted aggregation is used instead of a Threshold Algorithm approximation. With only 362 cards and a modest desired list, computing every score exactly is cheap, deterministic and avoids TA’s sorted-access lists/threshold bookkeeping. It also reuses the same `cardAccessibility` calculation as source popups, so ranking and explanations cannot drift apart.
 
 Worked default example with `T0 逆时针○`, `T1 中距离直线○`, `T2 不遗余力`, event 20%, 2 hints:
 
-1. `[另一角度看骤雨]无声铃鹿` → **22.1%** (T0 contribution 38.75% × 1 ÷ total weight 1.75)
-2. `[“存在”于此的幸福]爱丽数码` → **21.8%** (covers T0 + T2; two-target breadth wins ties)
-3. three cards tie at **20.6%**, ordered SSR → SR → R as documented above.
+1. `[另一角度看骤雨]无声铃鹿` → **0.221** (T0 contribution 38.75% × 1 ÷ total weight 1.75)
+2. `[“存在”于此的幸福]爱丽数码` → **0.218** (covers T0 + T2; two-target breadth wins ties)
+3. three cards tie at **0.206**, ordered SSR → SR → R as documented above.
 
-Changing weights to `T0=0, T1=2, T2=1` reduces candidates from 68 to 57 and moves `[心跳加速的放松运动]目白莱恩` to #1 at **37.0%**, demonstrating live recomputation.
+Changing weights to `T0=0, T1=2, T2=1` reduces candidates from 68 to 57 and moves `[心跳加速的放松运动]目白莱恩` to #1 at **0.370**, demonstrating live recomputation.
 
 ## Bilingual search
 
@@ -264,7 +268,8 @@ They visually replace the compact text badges on support-card tiles, card-select
 - Tier-row regression confirms opaque elevated picker footers on both selectors; × leftmost, separate 详情 button, name click toggles green without opening info, detail opens popup without toggling; rarity backgrounds and status outlines are CSS-separated; synthetic drag events move a green skill T0 → T1 → T2, persist it, and preserve its green outline.
 - Popup/smart regression confirms computed badge sizes 18px-auto / 19×19 vs portrait 29×38; three localized UMA sources on 逆时针○ are icon buttons with title-only names and rank overlays; the skill dialog uses the same icons. 智能識辨 exposes exactly three textareas, recognizes `顺时针 → 顺时针○` plus both exact sample lines, handles Traditional input, previews one unknown line while adding four recognized items, keeps the unknown text, moves 逆时针○ from T0 to T2, and persists the resulting T1/T2 lists.
 - Portrait/toolbar regression confirms raw source `102303` 琵琶晨光 resolves to local `102301.png`; `准备突围` shows eight unique real portraits with no fallback initials or duplicates in popup and skill dialog. The dedicated toolbar holds smart button, gear, weight summary and exactly `未获得 / 配卡可覆盖 / 已满足`; page-level title, helper sentence, “目标技能 xx 项” and old header row are gone, while gear/smart dialogs still open.
-- Section-3 regression confirms six shared-style empty slots and separate persisted `breedingDeck`; target set `T0逆时针○/T1中距离直线○/T2不遗余力` yields exactly 68 ranked candidates with top10 `20063,30085,30119,20034,10069,30120,30183,30065,20040,30127` and scores 22.1% / 21.8%. Suggestion clicks fill/toggle, seventh is rejected, slot/manual picker/clear touch only the breeding deck. Changing weights to `0/2/1` persists, shows 57 candidates and moves `20040` to 37.0%; default restore fills all fields.
+- Section-3 regression confirms six shared-style empty slots and separate persisted `breedingDeck`; target set `T0逆时针○/T1中距离直线○/T2不遗余力` yields exactly 68 ranked candidates with top10 `20063,30085,30119,20034,10069,30120,30183,30065,20040,30127` and weighted scores 0.221 / 0.218. Suggestion clicks fill/toggle, seventh is rejected, slot/manual picker/clear touch only the breeding deck. Changing weights to `0/2/1` persists, shows 57 candidates and moves `20040` to 0.370; default restore fills all fields.
+- Gold-event regression confirms white-only scores stay 0.221/0.218 with no bonus marker; T0 `全神贯注` has contributions 20.0% × 1 × 2 = 0.400 and three event cards at score 0.400, while its source popup still reports 0.20 accessibility. Mixed equal T0 weights `{全神贯注,逆时针○}` rank gold-event cards at 0.200 above the best white card 0.194. Raising event chance to 60% recomputes the gold contribution to 1.200 and normalized score 0.600; settings formula documents the multiplier and possible score >1.
 - Visual regression confirms the skill table computes to a **3px solid** dark-teal outline with darker dashed row separators. Selector tiles for white/gold/evolved/unique have four distinct computed gradient backgrounds; inherited shares rainbow. Assigning a white skill keeps its white gradient (ownership is an outline/badge only), and the thicker table border was verified in the opened skill detail.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
 

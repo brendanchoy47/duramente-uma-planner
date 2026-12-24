@@ -1194,7 +1194,7 @@ let dragSkillId = null;
       <section class="rec-section breeding-plan" aria-label="種馬配卡">
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
-        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按目标技能的加权可及性由高到低 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
+        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
       </section>
@@ -1255,9 +1255,12 @@ let dragSkillId = null;
         if (access.total <= 0) continue;
         if (!byCard.has(card.id)) byCard.set(card.id, { card, rawScore: 0, covered: 0, tiers: { T0: 0, T1: 0, T2: 0 }, contributions: [] });
         const item = byCard.get(card.id);
-        const contribution = target.weight * access.total;
+        // Gold skills obtained from a card event carry twice the spark value of
+        // a comparable white skill, so their weighted contribution is doubled.
+        const multiplier = target.skill.rarity_class === "gold" && rel.sources.includes("event") ? 2 : 1;
+        const contribution = target.weight * multiplier * access.total;
         item.rawScore += contribution; item.covered += 1; item.tiers[target.tier] += 1;
-        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, probability: access.total, contribution });
+        item.contributions.push({ sid: target.sid, name: target.skill.name, tier: target.tier, weight: target.weight, multiplier, probability: access.total, contribution });
       }
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
@@ -1277,10 +1280,12 @@ let dragSkillId = null;
     if (!items.length) { list.innerHTML = ""; return; }
     list.innerHTML = items.map((item, i) => {
       const c = item.card, type = supportType(c), selected = st.breedingDeck.includes(c.id);
-      const hitText = REC_TIERS.filter((t) => item.tiers[t.id]).map((t) => `${t.id}×${item.tiers[t.id]}`).join(" · ");
-      const detail = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier)).map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}`).join("\n");
-      const pct = Math.max(0, Math.min(100, item.score * 100));
-      return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><small>命中 ${hitText}</small></span><span class="breeding-score"><b>${(item.score * 100).toFixed(1)}%</b><i><em style="width:${pct.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
+      const hasGoldEventBonus = item.contributions.some((x) => x.multiplier > 1);
+      const hitText = REC_TIERS.filter((t) => item.tiers[t.id]).map((t) => `${t.id}×${item.tiers[t.id]}`).join(" · ") + (hasGoldEventBonus ? " · 金事件×2" : "");
+      const detail = item.contributions.slice().sort((a, b) => REC_TIERS.findIndex((t) => t.id === a.tier) - REC_TIERS.findIndex((t) => t.id === b.tier)).map((x) => `${x.tier} ${x.name}: ${(x.probability * 100).toFixed(1)}% × 权重${x.weight}${x.multiplier > 1 ? " × 金事件2倍" : ""} = ${x.contribution.toFixed(3)}`).join("\n");
+      const maxScore = items[0].score;
+      const barWidth = Math.max(4, Math.min(100, (item.score / maxScore) * 100));
+      return `<button type="button" class="breeding-suggest-row ${selected ? "selected" : ""}" data-breeding-suggest="${esc(c.id)}" aria-pressed="${selected}" title="${esc(c.name)} · ${esc(c.rarity_label)} · ${esc(type)}&#10;${esc(detail)}"><span class="breeding-rank">${i + 1}</span><img class="breeding-suggest-art" src="assets/support/${esc(c.id)}.png" width="36" height="48" alt="" loading="lazy"><span class="breeding-suggest-badges">${rarityIcon(c.rarity_label)}${typeIcon(type)}</span><span class="breeding-suggest-main"><strong>${esc(c.name)}</strong><small>命中 ${hitText}</small></span><span class="breeding-score"><b>${item.score.toFixed(3)}</b><i><em style="width:${barWidth.toFixed(1)}%"></em></i></span><span class="breeding-add-mark">${selected ? "已选" : "＋"}</span></button>`;
     }).join("");
   }
 
@@ -1479,7 +1484,7 @@ let dragSkillId = null;
         <label class="setting-row"><div><strong>每局训练启发次数</strong><small>每局从一张卡的训练技能池中抽到的 hint 总次数（整数）。假设每次等概率、独立地从该卡训练技能池中抽取。</small></div><div class="setting-input"><input id="set-hints-per-run" type="number" min="0" max="20" step="1" value="${esc(s.hintsPerRun)}"><span>次/局</span></div></label>
         <div class="settings-subhead"><strong>目标技能权重</strong><small>用于第 3 节「種馬配卡」的加权推荐；可设 0 忽略该档，权重是相对值。</small></div>
         <div class="weight-inputs">${REC_TIERS.map((tier) => `<label class="weight-input"><span>${tier.id} <small>${tier.sub}</small></span><span><input id="set-weight-${tier.id}" type="number" min="0" max="10" step="0.05" value="${esc(s.weights[tier.id])}"></span></label>`).join("")}</div>
-        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 该卡对该技能的可得性）÷ 所有已设目标的权重之和<br>得分范围 0–1，按总分从高到低排序。</div>
+        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 金事件倍率 × 该卡对该技能的可得性）÷ 所有已设目标的档位权重之和<br>金事件倍率：目标为金色技能，且该卡以事件来源提供它时 = 2；其他 = 1（双倍 spark 机会）。得分是相对指数，不是概率，可能超过 1。</div>
         <div class="settings-actions"><button type="button" class="clear-btn" id="set-defaults">恢复默认值</button><button type="button" class="btn-primary" id="set-save">保存设置</button></div>
       </div>`);
     const ev = document.getElementById("set-event-chance"), hi = document.getElementById("set-hints-per-run");
