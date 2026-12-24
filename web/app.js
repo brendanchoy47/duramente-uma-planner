@@ -348,11 +348,11 @@ function acquisitionForModal(sid, skills, cards, relations, trainees, characters
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const traineeById = new Map(trainees.map((t) => [t.id, t]));
   const rel = relations.skill_to_trainees[sid] || { learnable_by: [], featured_on: [] };
-  const shownT = (tid) => { const t = traineeById.get(tid); return t && (t.has_cn_costume_name || t.display_name) ? t : null; };
-  const featured = [...new Set(rel.featured_on.map((x) => x.trainee_id))].map(shownT).filter(Boolean);
+  const shownT = (tid) => { const t = traineeById.get(tid); return t && (t.has_cn_costume_name || t.display_name) && umaSourceArtId(t) ? t : null; };
+  const featured = uniqueUmaSources([...new Set(rel.featured_on.map((x) => x.trainee_id))].map(shownT).filter(Boolean));
   const learnAgg = new Map();
   for (const x of rel.learnable_by) { if (!shownT(x.trainee_id)) continue; const prev = learnAgg.get(x.trainee_id); if (prev === undefined || x.need_rank < prev) learnAgg.set(x.trainee_id, x.need_rank); }
-  const learnable = [...learnAgg.keys()].map(shownT).filter(Boolean);
+  const learnable = uniqueUmaSources([...learnAgg.keys()].map(shownT).filter(Boolean));
   const weights = ui.recommend.settings;
   const evChance = weights.eventChancePct / 100, hints = weights.hintsPerRun;
   const rarityRank = { SSR: 3, SR: 2, R: 1 };
@@ -496,7 +496,7 @@ async function renderSkills() {
 
 async function openSkill(id, skills) {
   const [allSkills, cards, relations, trainees, characters, umaInfo] = await Promise.all([load("skills.json"), load("support_cards.json"), load("relations.json"), load("trainees.json"), load("characters.json"), fetch(new URL("assets/uma_manifest.json", import.meta.url)).then((r) => r.ok ? r.json() : { images: {} }).catch(() => ({ images: {} }))]);
-  umaImageIds = new Set(Object.keys(umaInfo.images || {}));
+  indexUmaPortraits(trainees, umaInfo);
   const s = (skills || allSkills).find((x) => x.id === id);
   if (!s) return;
   const info = s.display || {};
@@ -544,6 +544,7 @@ function sortCardsForPlanner(list) {
 }
 let eventFactsById = new Map();
 let umaImageIds = new Set();
+let umaPortraitByChara = new Map();
 
 function supportType(card) {
   return card.training_type_label || card.card_kind_label || "未知";
@@ -562,11 +563,34 @@ function typeIcon(type, extraClass = "") {
   return `<img class="ui-type-icon ${extraClass}" src="assets/ui/card-type-${key}.png" width="24" height="24" alt="${esc(type)}" title="${esc(type)}">`;
 }
 
+function indexUmaPortraits(trainees, info) {
+  umaImageIds = new Set(Object.keys(info.images || {}));
+  umaPortraitByChara = new Map();
+  for (const t of [...trainees].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (umaImageIds.has(t.id) && !umaPortraitByChara.has(t.chara_id)) umaPortraitByChara.set(t.chara_id, t.id);
+  }
+}
+function umaSourceArtId(t) {
+  if (!t) return null;
+  return umaImageIds.has(t.id) ? t.id : (umaPortraitByChara.get(t.chara_id) || null);
+}
+// Several raw trainee records can resolve to the same local costume portrait.
+// Keep the first source per resolved artwork, avoiding duplicate portrait icons.
+function uniqueUmaSources(list) {
+  const chosen = new Map();
+  for (const t of list) {
+    const art = umaSourceArtId(t);
+    const key = art ? `art:${art}` : `chara:${t.chara_id}`;
+    if (!chosen.has(key)) chosen.set(key, t);
+  }
+  return [...chosen.values()];
+}
+
 function umaSourceButton(t, idAttribute, rank) {
   const name = t.chara_name || t.display_name || "赛马娘";
-  const hasArt = umaImageIds.has(t.id);
-  const art = hasArt
-    ? `<img src="assets/uma/${esc(t.id)}.png" width="44" height="48" alt="" loading="lazy">`
+  const artId = umaSourceArtId(t);
+  const art = artId
+    ? `<img src="assets/uma/${esc(artId)}.png" width="44" height="48" alt="" loading="lazy">`
     : `<span class="uma-fallback" style="${traineeArtStyle(t.chara_id)}" aria-hidden="true">${esc(name.charAt(0))}</span>`;
   const hasRank = rank !== undefined && rank !== null;
   return `<button type="button" class="obtain-uma-icon" ${idAttribute}="${esc(t.id)}" title="${esc(name)}${hasRank ? ` · R${rank}` : ""}" aria-label="${esc(name)}"><span class="obtain-uma-art">${art}</span>${hasRank ? `<span class="obtain-uma-rank">R${rank}</span>` : ""}</button>`;
@@ -798,7 +822,7 @@ async function openTrainee(t, characters) {
 
 async function renderTrainees() {
   const [trainees, characters, manifest, assetInfo] = await Promise.all([load("trainees.json"), load("characters.json"), load("manifest.json"), fetch(new URL("assets/uma_manifest.json", import.meta.url)).then((r) => r.ok ? r.json() : { images: {} }).catch(() => ({ images: {} }))]);
-  umaImageIds = new Set(Object.keys(assetInfo.images || {}));
+  indexUmaPortraits(trainees, assetInfo);
   const st = ui.trainees;
   const styles = [...new Set(trainees.filter((t) => !st.localizedOnly || t.has_cn_costume_name).map((t) => t.running_style))].sort((a, b) => a - b);
   view.innerHTML = `
@@ -1120,7 +1144,7 @@ async function renderRecommend() {
     load("support_cards.json"), load("skills.json"), load("trainees.json"), load("characters.json"), load("relations.json"),
     fetch(new URL("assets/uma_manifest.json", import.meta.url)).then((r) => r.ok ? r.json() : { images: {} }).catch(() => ({ images: {} })),
   ]);
-  umaImageIds = new Set(Object.keys(umaInfo.images || {}));
+  indexUmaPortraits(trainees, umaInfo);
   const st = ui.recommend;
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
@@ -1146,12 +1170,14 @@ let dragSkillId = null;
   recomputeCoverage();
 
   view.innerHTML = `
-    ${pageHead("養馬規劃", "", `<div class="rec-head-actions"><span class="rec-weight-summary" id="rec-weight-summary"></span><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button></div>`)}
+    <section class="rec-toolbar" aria-label="规划工具与状态图例">
+      <div class="rec-toolbar-tools"><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button><button type="button" class="gear-btn" id="rec-settings-btn" aria-label="高级设置" title="高级设置">${gearIcon()}</button><span class="rec-weight-summary" id="rec-weight-summary"></span></div>
+      <div class="state-legend rec-toolbar-legend"><span><i class="swatch red"></i>未获得</span><span><i class="swatch blue"></i>配卡可覆盖</span><span><i class="swatch green"></i>已满足</span></div>
+    </section>
     <div class="rec-workspace">
       <section class="rec-section" aria-label="目标技能 Tier List">
-        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目标技能 Tier List</h2></div><div class="rec-section-tools"><span class="rec-mini-help">点击技能切换已满足 · 详情看获取途径 · 拖动换档</span><button type="button" class="btn-primary btn-small" id="rec-smart-open">智能識辨</button></div></div>
+        <div class="rec-section-head"><div><span class="rec-step">1</span><h2>目标技能 Tier List</h2></div></div>
         <div id="rec-tiers" class="tier-table"></div>
-        <div class="state-legend"><span><i class="swatch red"></i>未获得 · 当前配卡未覆盖</span><span><i class="swatch blue"></i>配卡可覆盖</span><span><i class="swatch green"></i>已满足 · 手动确认</span></div>
       </section>
       <section class="rec-section deck-plan" aria-label="战马配卡">
         <div class="rec-section-head"><div><span class="rec-step">2</span><h2>战马配卡</h2><span class="deck-count" id="rec-deck-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-deck-open">选择配卡</button><button type="button" class="clear-btn" id="rec-deck-clear">清空</button></div></div>
@@ -1178,7 +1204,7 @@ let dragSkillId = null;
   function drawTiers() {
     recomputeCoverage();
     const wrap = document.getElementById("rec-tiers");
-    wrap.innerHTML = `<div class="tier-row tier-head"><div class="tier-label"></div><div class="tier-skills">目标技能 <span class="tier-count">${Object.values(st.tiers).reduce((a, b) => a + b.length, 0)} 项</span></div></div>` + REC_TIERS.map((tier) => {
+    wrap.innerHTML = REC_TIERS.map((tier) => {
       const chips = st.tiers[tier.id].map((sid) => {
         const s = skillById.get(sid); const tone = st.done.includes(sid) ? "green" : deckCoverage.has(sid) ? "blue" : "red";
         return `<div class="tier-skill ${skillToneClass(sid)}" data-tier-row="${esc(sid)}" draggable="true"><button type="button" class="tier-skill-x" data-tier-remove="${esc(sid)}" aria-label="移除 ${esc(s.name)}" title="从本档移除">×</button><span class="tier-drag-handle" aria-hidden="true" title="拖动到其他档位">⠿</span><button type="button" class="tier-skill-name rarity-skin-${skillRaritySkin(s)}" data-tier-skill="${esc(sid)}" aria-pressed="${st.done.includes(sid)}" title="点击切换已满足状态（绿色描边）"><img src="${skillIcon(s)}" width="24" height="24" alt=""><span>${esc(s.name)}</span></button><button type="button" class="tier-skill-detail" data-tier-detail="${esc(sid)}" title="查看 ${esc(s.name)} 详情与获取途径">详情</button></div>`;
@@ -1384,11 +1410,11 @@ let dragSkillId = null;
     const p = document.getElementById("rec-popover"); if (!p) return;
     const skill = skillById.get(sid);
     const rel = relations.skill_to_trainees[sid] || { learnable_by: [], featured_on: [] };
-    const shownT = (id) => { const t = traineeById.get(id); return t && (t.has_cn_costume_name || t.display_name) ? t : null; };
-    const featured = [...new Set(rel.featured_on.map((x) => x.trainee_id))].map(shownT).filter(Boolean);
+    const shownT = (id) => { const t = traineeById.get(id); return t && (t.has_cn_costume_name || t.display_name) && umaSourceArtId(t) ? t : null; };
+    const featured = uniqueUmaSources([...new Set(rel.featured_on.map((x) => x.trainee_id))].map(shownT).filter(Boolean));
     const learnAgg = new Map();
     for (const x of rel.learnable_by) { if (!shownT(x.trainee_id)) continue; const prev = learnAgg.get(x.trainee_id); if (prev === undefined || x.need_rank < prev) learnAgg.set(x.trainee_id, x.need_rank); }
-    const learnable = [...learnAgg.keys()].map(shownT).filter(Boolean);
+    const learnable = uniqueUmaSources([...learnAgg.keys()].map(shownT).filter(Boolean));
     const evChance = st.settings.eventChancePct / 100, hints = st.settings.hintsPerRun;
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const ranked = (relations.skill_to_cards[sid] || []).map((relCard) => {
