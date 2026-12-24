@@ -1196,7 +1196,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
       <section class="rec-section breeding-plan" aria-label="種馬配卡">
         <div class="rec-section-head"><div><span class="rec-step">3</span><h2>種馬配卡</h2><span class="deck-count" id="rec-breeding-count"></span></div><div class="deck-actions"><button type="button" class="btn-primary btn-small" id="rec-breeding-open">选择配卡</button><button type="button" class="clear-btn" id="rec-breeding-clear">清空</button></div></div>
         <div id="rec-breeding-slots" class="deck-slots"></div>
-        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
+        <div class="breeding-suggest-head"><div><strong>推荐卡片</strong><small>按加权可及性由高到低 · 金技能事件来源 ×2 · 绿色（已满足）技能不计入 · 点击加入或移除</small></div><span class="breeding-score-summary" id="breeding-score-summary"></span></div>
         <div class="breeding-filter-row" id="rec-breeding-filter" role="group" aria-label="推荐卡片稀有度筛选（可多选）"><span class="breeding-filter-label">稀有度</span>${["SSR", "SR", "R"].map((r) => `<button type="button" class="breed-rarity-btn active" data-breeding-rarity="${r}" aria-label="${r} 稀有度筛选" aria-pressed="true" title="切换 ${r} 筛查">${rarityIcon(r, "breed-filter-rarity")}</button>`).join("")}</div>
         <div class="breeding-notice" id="rec-breeding-notice" role="status"></div>
         <div id="rec-breeding-suggestions" class="breeding-suggestions"></div>
@@ -1239,16 +1239,21 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
   // "how to obtain". Normalize by total skill weight so scores are 0..1.
   function breedingSuggestions() {
     const targets = [];
+    let ignoredGreen = 0;
+    const totalDesired = REC_TIERS.reduce((n, tier) => n + st.tiers[tier.id].length, 0);
     for (const tier of REC_TIERS) {
       const weight = Number(st.settings.weights[tier.id]) || 0;
-      if (weight <= 0) continue;
       for (const sid of st.tiers[tier.id]) {
+        // A green skill is already declared covered, so it contributes neither
+        // to card utility nor to the normalizing weight.
+        if (st.done.includes(sid)) { ignoredGreen += 1; continue; }
+        if (weight <= 0) continue;
         const skill = skillById.get(sid);
         if (skill) targets.push({ sid, skill, tier: tier.id, weight });
       }
     }
     const totalWeight = targets.reduce((sum, x) => sum + x.weight, 0);
-    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets };
+    if (!targets.length || totalWeight <= 0) return { items: [], totalWeight, targets, ignoredGreen, totalDesired };
     const byCard = new Map();
     for (const target of targets) {
       for (const rel of relations.skill_to_cards[target.sid] || []) {
@@ -1268,16 +1273,25 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     }
     const rarityRank = { SSR: 3, SR: 2, R: 1 };
     const items = [...byCard.values()].map((item) => ({ ...item, score: item.rawScore / totalWeight })).sort((a, b) => b.score - a.score || b.covered - a.covered || (rarityRank[b.card.rarity_label] || 0) - (rarityRank[a.card.rarity_label] || 0) || (CARD_TYPE_RANK[supportType(a.card)] ?? 99) - (CARD_TYPE_RANK[supportType(b.card)] ?? 99) || a.card.id.localeCompare(b.card.id));
-    return { items, totalWeight, targets };
+    return { items, totalWeight, targets, ignoredGreen, totalDesired };
   }
 
   function drawBreedingSuggestions(message = "") {
-    const { items, totalWeight, targets } = breedingSuggestions();
+    const { items, totalWeight, targets, ignoredGreen, totalDesired } = breedingSuggestions();
     const summary = document.getElementById("breeding-score-summary"), notice = document.getElementById("rec-breeding-notice"), list = document.getElementById("rec-breeding-suggestions");
     const filteredItems = items.filter((item) => breedingRarities.has(item.card.rarity_label));
-    summary.textContent = targets.length ? `${targets.length} 项目标 · 权重合计 ${Number(totalWeight.toFixed(3))}${items.length ? ` · 显示 ${filteredItems.length}/${items.length}` : ""}` : "";
+    const summaryParts = [];
+    if (targets.length) summaryParts.push(`${targets.length} 个项目标`, `权重合计 ${Number(totalWeight.toFixed(3))}`);
+    else if (totalDesired) summaryParts.push("0 个计分目标");
+    if (ignoredGreen) summaryParts.push(`已忽略 ${ignoredGreen} 个绿色技能`);
+    if (items.length) summaryParts.push(`显示 ${filteredItems.length}/${items.length}`);
+    summary.textContent = summaryParts.join(" · ");
     if (message) notice.textContent = message;
-    else if (!targets.length) notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
+    else if (!targets.length) {
+      if (ignoredGreen) notice.textContent = `${ignoredGreen} 个绿色（已满足）技能已从推荐算法中忽略；没有剩余的有效计分目标。取消绿色标记或添加其他目标后会重新推荐。`;
+      else if (totalDesired) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
+      else notice.textContent = "先在目标技能 Tier List 添加技能，这里会按 T0/T1/T2 权重推荐卡片。";
+    }
     else if (totalWeight <= 0) notice.textContent = "T0/T1/T2 权重都为 0；请在高级设置中调高至少一个权重。";
     else if (!items.length) notice.textContent = "当前目标技能没有可计算的支援卡来源。";
     else if (!breedingRarities.size) notice.textContent = "SSR、SR、R 都关闭了；请至少开启一个稀有度筛选。";
@@ -1496,7 +1510,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
         <label class="setting-row"><div><strong>每局训练启发次数</strong><small>每局从一张卡的训练技能池中抽到的 hint 总次数（整数）。假设每次等概率、独立地从该卡训练技能池中抽取。</small></div><div class="setting-input"><input id="set-hints-per-run" type="number" min="0" max="20" step="1" value="${esc(s.hintsPerRun)}"><span>次/局</span></div></label>
         <div class="settings-subhead"><strong>目标技能权重</strong><small>用于第 3 节「種馬配卡」的加权推荐；可设 0 忽略该档，权重是相对值。</small></div>
         <div class="weight-inputs">${REC_TIERS.map((tier) => `<label class="weight-input"><span>${tier.id} <small>${tier.sub}</small></span><span><input id="set-weight-${tier.id}" type="number" min="0" max="10" step="0.05" value="${esc(s.weights[tier.id])}"></span></label>`).join("")}</div>
-        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 金事件倍率 × 该卡对该技能的可得性）÷ 所有已设目标的档位权重之和<br>金事件倍率：目标为金色技能，且该卡以事件来源提供它时 = 2；其他 = 1（双倍 spark 机会）。得分是相对指数，不是概率，可能超过 1。</div>
+        <div class="settings-formula"><b>二项分布 · 每局至少命中一次的概率</b><br>启发：p = 1 − (1 − 1/池大小)<sup>启发次数</sup><br>事件：p = 事件触发概率<br>两种来源都有时：p = 1 − (1 − p启发)(1 − p事件)<br><br><b>種馬配卡 · 加权可及性得分</b><br>score(card) = Σ（档位权重 × 金事件倍率 × 该卡对该技能的可得性）÷ 参与计分目标的档位权重之和<br>金事件倍率：目标为金色技能，且该卡以事件来源提供它时 = 2；其他 = 1（双倍 spark 机会）。<br>绿色（已满足）技能视为已覆盖：从推荐算法中忽略，不进入分子或分母。<br>得分是相对指数，不是概率，可能超过 1。</div>
         <div class="settings-actions"><button type="button" class="clear-btn" id="set-defaults">恢复默认值</button><button type="button" class="btn-primary" id="set-save">保存设置</button></div>
       </div>`);
     const ev = document.getElementById("set-event-chance"), hi = document.getElementById("set-hints-per-run");
@@ -1609,7 +1623,7 @@ const breedingRarities = new Set(["SSR", "SR", "R"]);
     if (toggle) {
       const sid = toggle.dataset.tierSkill;
       if (st.done.includes(sid)) st.done = st.done.filter((x) => x !== sid); else st.done.push(sid);
-      saveRecState(); recomputeCoverage(); refreshTierColors(); closeRecPopover(); return;
+      saveRecState(); recomputeCoverage(); refreshTierColors(); drawBreedingSuggestions(); closeRecPopover(); return;
     }
     const detail = e.target.closest("[data-tier-detail]");
     if (detail) showObtainPopover(detail.dataset.tierDetail, detail, e.clientX, e.clientY);

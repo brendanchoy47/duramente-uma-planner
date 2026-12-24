@@ -44,6 +44,7 @@ parser.
 - [x] Ranked-card rows expand every matching target into per-skill chips with source and hint-pool size
 - [x] Skill selector filters compacted: dense single property cloud, smaller pills/icons/search/header, one-line clear+count footer
 - [x] Recommended cards rarity filters are independent SSR/SR/R toggles (all ON by default); drag-to-reorder within tiers or insert before/after another skill; dedicated red/blue/green status-square indicators
+- [x] Section-3 algorithm ignores green (已满足) target skills in both numerator and weight denominator
 - [ ] Complete PT cost coverage and scenario skills
 - [ ] Next: section 4 total PT cost with manual discounts
 
@@ -187,12 +188,14 @@ The recommender has a third saved section **種馬配卡**:
 - Below the slots, cards are ranked by **overall weighted accessibility**. Clicking a suggestion adds it to the next empty slot (or removes it if already selected); a seventh selection is rejected with a notice. The ranking list is scrollable and includes every card with a positive weighted contribution.
 - The list has three independent rarity toggles **SSR / SR / R**, using local rarity icons. **All three are ON by default**, showing the full ranked list. Clicking a rarity turns just that filter OFF; clicking it again turns it back ON. Multiple filters can be active in any combination: SSR+SR, SR+R, SSR only, etc. If all three are OFF the list shows a clear prompt instead of cards. Filtering is display-only: visible rows are re-ranked from #1 and bars normalized to the top visible card; selected slots/state survive every toggle. For the three-skill reference set: all 68, SSR only 38, SR only 14, R only 16.
 
-For card `c` and desired-skill list `S`, with tier weight `w_tier`:
+For card `c` and the **counted** desired-skill list `S`, with tier weight `w_tier`:
+
+**Green exclusion:** any skill manually marked green (已满足) is excluded from `S` entirely — it contributes nothing to the numerator and its tier weight is also removed from the denominator. This happens immediately when toggling the skill name. Automatic blue coverage is not exclusion: only an explicit green declaration removes a target. If every desired skill is green, no card suggestions are shown and a guidance notice explains how to restore scoring.
 
 ```
 m(card, skill) = 2 if skill is gold AND this card lists it as an EVENT skill, otherwise 1
 raw(c) = Σ [w_tier(skill) × m(card, skill) × p(card, skill)]
-score(c) = raw(c) ÷ Σ w_tier(skill)
+score(c) = raw(c) ÷ Σ w_tier(skill), over counted (non-green) skills only
 ```
 
 `p(card, skill)` is the same per-run estimate used by “how to obtain” (binomial training-hint probability combined with event probability). The gold-event multiplier models the **double spark opportunity of a gold skill compared with a white skill**; it affects only section-3 ranking, not the accessibility probability shown in the source popup. Dividing by the base tier-weight sum keeps the score comparable, but with doubled terms it is a **relative weighted index that may exceed 1**, no longer a probability. It is not the joint probability of obtaining every listed skill in one run.
@@ -290,6 +293,8 @@ Only the tier skill-selector modal gets a `.picker-modal` compact layout; the su
 - Status-square regression confirms row control order × / drag handle / square / skill / 详情. The dedicated 15×15px square computes red `#c24a3e` with label 未获得, green `#239164` with 已满足 after name click, and blue `#2a74c3` with 配卡可覆盖 when planned card 30002 covers the target. Manual green overrides blue then returns to blue; removing coverage returns to red. All three states keep the row's neutral 1px `#d7d0c0` border and `outline:none`; square `role=img`, aria-label/title/data-status update in place, and draggable/rarity styling remain intact.
 - Visual regression confirms the skill table computes to a **3px solid** dark-teal outline with darker dashed row separators. Selector tiles for white/gold/evolved/unique have four distinct computed gradient backgrounds; inherited shares rainbow. Assigning a white skill keeps its white gradient (ownership is an outline/badge only), and the thicker table border was verified in the opened skill detail.
 - jsdom regression smoke test checks: default homepage = recommend with overview/events nav removed; 39 icon families; property filters (跟前 98, 跟前+中距离 7); removed page descriptions; traditional queries; clickable skill/card/Uma links; inline rarity/type icons; name opens info only and ✓ toggles green; card picker reset + six-card multi-select; red/blue coverage; binomial scores `0.56` (pool3, 2 hints), `0.37 → 0.69` when settings change; persistence.
+
+- Green-exclusion regression confirms baseline `3 个项目标 · 权重1.75 · 68/68`; marking T0逆时针○ green drops to 2 targets/weight0.75/57 suggestions, top becomes 20040 at 0.370, card20063 and every contribution chip for逆时针○ disappear, and summary reports `已忽略 1 个绿色技能`. Unmarking restores 68/top20063. Blue-covered but not green stays counted; declaring it green excludes it; unmarking returns to blue/counted. With all 3 green: 0 rows, `0 个计分目标 · 已忽略 3 个绿色技能`, and an explanatory notice. Unmarking one restores only that skill (weight1, ignored2); unmarking all restores full68. Settings formula documents exclusion from numerator and denominator.
 
 ## Planned next section (not implemented yet)
 
