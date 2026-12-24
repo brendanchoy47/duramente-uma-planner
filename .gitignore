@@ -8,3 +8,4 @@ dist/
 build/
 .artifacts/
 .pnpm-store/
+_site/

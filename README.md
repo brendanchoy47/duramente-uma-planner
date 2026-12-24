@@ -15,6 +15,7 @@ The website brand, page title, package metadata, CLI descriptions and documentat
 - [x] Website and project branded **Duramente - Uma Planner**
 - [x] Custom website icon/favicon from the supplied character artwork
 - [x] Header banner uses the character artwork instead of the old “U” tile; redundant 数据浏览器 · 简体中文 subtitle removed
+- [x] Banner palette matches the artwork: near-black/deep burgundy base with crimson and warm-gold accents; navigation and language/server selects use warm ivory/rose text instead of teal
 - [x] Project scaffold
 - [x] Import raw wiki module snapshots as unverified inputs
 - [x] Strict Lua-table parser + tests (stdlib only)
@@ -90,6 +91,10 @@ python -m umaplanner serve --port 8000
 
 `audit` (with `--raw-dir raw/legacy-import/modules`) documents why the old
 generated data was rejected. `build` uses only the fresh snapshot.
+
+## Publishing on GitHub Pages
+
+The workflow at `.github/workflows/pages.yml` runs on pushes to `main` (and manually via **workflow_dispatch**). It checks out the repo, copies only `web/` and `data/` into a temporary `_site/` using their existing sibling layout, adds a tiny root redirect to `./web/`, and deploys that artifact with the official GitHub Pages actions (`pages: write`, `id-token: write`). Raw snapshots, Python source and tests are not included in the public site artifact. The expected project-site address is `https://<owner>.github.io/duramente-uma-planner/` (the root redirects to `web/`).
 
 ## Verified coverage (fresh snapshot)
 
@@ -332,6 +337,9 @@ Only the tier skill-selector modal gets a `.picker-modal` compact layout; the su
 - Site-icon regression confirms `web/index.html` links local PNG icons at `./assets/favicon-32.png` (32×32), `./assets/favicon-192.png` (192×192) and `./assets/apple-touch-icon.png` (180×180). All three are real RGBA PNGs derived from the supplied 500×500 artwork with LANCZOS resizing and are served from the same `web/assets/` tree as the other local assets.
 
 - Banner regression confirms `.brand-mark` is now an `img` pointing to the local `assets/favicon-192.png` artwork (42×42 desktop, 35×35 mobile), with no old text `U` mark. `.brand-text` contains only the `Duramente - Uma Planner` strong name; the 数据浏览器 · 简体中文 small subtitle and its CSS rule are removed. Component checks confirm the image loads as a real 192×192 RGBA PNG and the favicon/favicon links remain intact.
+
+- Banner-theme regression confirms `.topbar` uses the near-black/deep-burgundy linear gradient with crimson and warm-gold radial accents, a thin warm-gold bottom border and dark red shadow; inactive nav links use warm ivory-rose, the active tab uses a crimson/gold treatment, and language/server select borders and labels use matching rose/gold tones. The artwork `.brand-mark` keeps its size and warm dark shadow.
+- Publishing-readiness check confirms `.github/workflows/pages.yml` triggers on `main`/manual dispatch, has only `contents:read`, `pages:write`, `id-token:write`, runs checkout → assemble `_site/web` + `_site/data` + root redirect → configure-pages → upload-pages-artifact → deploy-pages in the `github-pages` environment. Artifact inputs total about 50.5 MB (web 40.3 MB, data 10.2 MB).
 
 ## Planned next section (not implemented yet)
 
