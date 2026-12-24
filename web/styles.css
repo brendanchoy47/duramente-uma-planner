@@ -44,7 +44,7 @@ button { cursor: pointer; }
   background: linear-gradient(140deg, #ffe6a7, #eab650); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
 }
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
-.brand-text strong { font: 700 19px/1.2 Georgia, "Times New Roman", serif; letter-spacing: .3px; }
+.brand-text strong { font: 700 19px/1.2 Georgia, "Times New Roman", serif; letter-spacing: .3px; white-space: nowrap; }
 .brand-text small { font-size: 11px; letter-spacing: 1.3px; color: #bfe0d9; margin-top: 4px; }
 .nav { display: flex; gap: 5px; flex-wrap: wrap; }
 .nav a {

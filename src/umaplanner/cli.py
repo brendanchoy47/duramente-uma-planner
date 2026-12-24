@@ -12,7 +12,7 @@ from .raw_loader import DEFAULT_RAW_DIR
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="umaplanner", description="Uma Planner data pipeline")
+    parser = argparse.ArgumentParser(prog="umaplanner", description="Duramente - Uma Planner data pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
     audit_p = sub.add_parser("audit", help="audit imported raw module snapshots")
     audit_p.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         from .fresh_snapshot import ROOT
         handler = partial(SimpleHTTPRequestHandler, directory=str(ROOT))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
-            print(f"Uma Planner data browser: http://127.0.0.1:{args.port}/web/")
+            print(f"Duramente - Uma Planner data browser: http://127.0.0.1:{args.port}/web/")
             print("Press Ctrl+C to stop.")
             try:
                 server.serve_forever()

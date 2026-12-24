@@ -1,6 +1,6 @@
-# Uma Planner
+# Duramente - Uma Planner
 
-A clean rebuild of the Umamusume data + training planner, starting with the
+Duramente - Uma Planner is a clean rebuild of the Umamusume data + training planner, starting with the
 **Simplified Chinese (SC) server**. Japanese and other localisations are added
 as locale layers, not separate databases.
 
@@ -8,8 +8,11 @@ The legacy `../UmaTools-old` project is kept untouched as a read-only lead.
 Nothing in this project consumes its generated `data/*.json` or its regex
 parser.
 
+The website brand, page title, package metadata, CLI descriptions and documentation use **Duramente - Uma Planner**. Internal identifiers such as the `uma-planner/` directory, `umaplanner` Python module and `umaplanner.*` browser storage keys remain unchanged so existing commands and saved user data keep working.
+
 ## Status
 
+- [x] Website and project branded **Duramente - Uma Planner**
 - [x] Project scaffold
 - [x] Import raw wiki module snapshots as unverified inputs
 - [x] Strict Lua-table parser + tests (stdlib only)

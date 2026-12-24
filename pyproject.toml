@@ -1,7 +1,7 @@
 [project]
-name = "uma-planner"
+name = "duramente-uma-planner"
 version = "0.7.0"
-description = "Umamusume (Simplified Chinese first) data pipeline and training planner"
+description = "Duramente - Uma Planner — Umamusume (Simplified Chinese first) data pipeline and training planner"
 requires-python = ">=3.12"
 dependencies = []
 

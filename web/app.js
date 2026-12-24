@@ -1,4 +1,4 @@
-/* Uma Planner — dependency-free Simplified Chinese data browser. */
+/* Duramente - Uma Planner — dependency-free Simplified Chinese data browser. */
 import { T2S } from "./t2s.js";
 import { S2T_CHARS, S2T_PHRASES, S2T_MAX } from "./s2t.js";
 
